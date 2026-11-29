@@ -18,7 +18,7 @@ Before selecting the owner or launching, evaluate **all three collections**: mat
 
 This is a launch gate: do not call the launch tool until all three rows are complete and project-required workflows are accounted for. Resolve conflicts through the project's instructions, and choose one owner rather than stacking competing end-to-end workflows.
 
-- Name one **owner** skill: the workflow that runs the work end to end. Add the helpers it calls or the work needs, and the skill that ships the result. [Routing](references/routing.md) lists the usual pairings.
+- Name one **owner** skill: the workflow that runs the work end to end. Add the helpers it calls or the work needs, and the skill that ships the result. When two selected skills each have a review stage (j-build and a separate review skill), the record says which one runs review, or that both run. [Routing](references/routing.md) lists the usual pairings.
 - Pick from this session's skill catalog, not from memory: each name must exist and its description must fit the work. The project's instruction file wins: when it names a workflow for this kind of work, or restricts a skill, follow it.
 - Read each chosen skill's frontmatter. `disable-model-invocation: true` marks a **user-only** skill: no agent can load it, but a message that starts with its slash command does. Every other skill loads when the brief names it ("use j-deliver to merge the PR").
 - One slash command can lead a message. When the work needs a second user-only skill, launch with the owner and tell the owner the second command to type in that thread.
@@ -28,6 +28,9 @@ This is a launch gate: do not call the launch tool until all three rows are comp
 - With a user-only owner, the message is `/<skill> <brief>`: the command, then the brief as its arguments. Otherwise the message is the brief.
 - The brief includes the three-collection selection record and a closing retrospective requirement from step 5 that names j-launch, so the thread loads the filing steps from their source.
 - The brief holds: the goal and done line; links to the work item and its inputs; each skill by name with when to use it; decisions made in this conversation that no file holds yet; traps found here, with their evidence; what is ruled out; and when to stop for the owner.
+- Check every command, workflow, path, skill and credential the brief names against where the thread will start, including what each command offered as a check or dry run changes, then fix, move to the stops, or drop each one that fails: [Brief checks](references/brief-checks.md).
+- When the brief has the thread show a draft before posting, it also says: split the draft into parts under the host's mid-turn message limit (4,000 characters in T3 Code), confirm every part was sent, and only then ask for approval, in a separate later call, never in the same batch as a send.
+- In a parallel launch (several tickets from one map), each brief carries the sibling lines in [Parallel launches](references/parallel-launches.md).
 - Leave out what the thread reads for itself: the project's instruction files, the owner's standing rules and memory, each skill's own steps. A restated rule drifts from its source.
 
 ## 4. Launch and check
