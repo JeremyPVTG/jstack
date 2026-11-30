@@ -79,6 +79,7 @@ class XBookmarksTest(unittest.TestCase):
         self.assertIn('https://x.com/co/status/333333', body)
         self.assertNotIn('private setup', body)
         self.assertNotIn('private setup', args[args.index('--title') + 1])
+        self.assertEqual(rows['333333']['note'], 'Fits the owner private setup')
         self.assertEqual(rows['111111']['outcome'], '')
         closed_issue = json.dumps({'state': 'CLOSED', 'stateReason': 'COMPLETED', 'closedAt': '2026-11-05T10:00:00Z'})
         with mock.patch.object(xb, 'gh', return_value=closed_issue):
@@ -94,6 +95,7 @@ class XBookmarksTest(unittest.TestCase):
         with mock.patch.object(xb, 'gh', side_effect=lambda *a: calls.append(a) or ''):
             xb.record(self.vault, self.cfg, [{'id': '333333', 'state': 'to-research', 'area': 'tooling', 'outcome': ''}], '2026-11-07')
         self.assertEqual(calls[0][:3], ('issue', 'close', 'https://github.com/org/repo/issues/7'))
+        self.assertNotIn('tooling', calls[0][calls[0].index('--comment') + 1])
         row = xb.load(self.vault, self.cfg)[0]['333333']
         self.assertEqual((row['area'], row['outcome'], row['date']), ('tooling', '', '2026-11-07'))
 

@@ -250,7 +250,7 @@ def record(vault, xb, decisions, today, last=None):
     replaced = [(k, before[k]) for k, r in changed.items() if ISSUE.match(before.get(k) or '') and r.get('outcome', '') != before[k]]
     try:
         for post_id, issue in replaced:
-            gh('issue', 'close', issue, '--reason', 'not planned', '--comment', f'Moved out of this repository in bookmark triage (now: {rows[post_id].get("area") or "ignored"}).')
+            gh('issue', 'close', issue, '--reason', 'not planned', '--comment', 'Moved out of this repository in bookmark triage.')
         opened, closed = sync(xb, rows, today)
     finally:
         save(vault, xb, rows, last or previous)
