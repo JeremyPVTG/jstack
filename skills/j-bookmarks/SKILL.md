@@ -27,7 +27,7 @@ Saved posts are a backlog of half-made decisions. This skill gives every bookmar
 }
 ```
 
-An area with `repo` gets a GitHub issue for each queued bookmark; the issue is where the research and decision happen. Other areas are researched into the vault.
+An area with `repo` gets a GitHub issue for each queued bookmark; the issue is where the research and decision happen. The issue carries only the post link and the title, since the repo may be public; the triage note stays in the private ledger. Other areas are researched into the vault.
 
 ## Sweep
 

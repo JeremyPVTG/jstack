@@ -216,7 +216,8 @@ def sync(xb, rows, today):
         if not row['outcome']:
             label = spec.get('label', 'x-bookmark')
             subprocess.run(['gh', 'label', 'create', label, '-R', spec['repo'], '--color', '1d76db', '--description', 'From an X bookmark triage'], capture_output=True)
-            body = (f'From an X bookmark: https://x.com/{row["author"]}/status/{post_id}\n\nWhy it may matter: {row["note"]}\n\n'
+            # The note stays in the private ledger: it is written for the owner, and the repo may be public.
+            body = (f'From an X bookmark: https://x.com/{row["author"]}/status/{post_id}\n\n'
                     'Opened by the j-bookmarks sweep. Record the decision here and close the issue; the next sweep marks the bookmark researched with a link to this issue.')
             row['outcome'] = gh('issue', 'create', '-R', spec['repo'], '--title', f'X bookmark: {cell(row["title"], 80)}', '--label', label, '--body', body)
             opened.append(row['outcome'])
