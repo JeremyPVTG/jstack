@@ -216,7 +216,8 @@ def sync(xb, rows, today):
         if not row['outcome']:
             label = spec.get('label', 'x-bookmark')
             subprocess.run(['gh', 'label', 'create', label, '-R', spec['repo'], '--color', '1d76db', '--description', 'From an X bookmark triage'], capture_output=True)
-            body = (f'From an X bookmark: https://x.com/{row["author"]}/status/{post_id}\n\nWhy it may matter: {row["note"]}\n\n'
+            # The note stays in the private ledger: it is written for the owner, and the repo may be public.
+            body = (f'From an X bookmark: https://x.com/{row["author"]}/status/{post_id}\n\n'
                     'Opened by the j-bookmarks sweep. Record the decision here and close the issue; the next sweep marks the bookmark researched with a link to this issue.')
             row['outcome'] = gh('issue', 'create', '-R', spec['repo'], '--title', f'X bookmark: {cell(row["title"], 80)}', '--label', label, '--body', body)
             opened.append(row['outcome'])
@@ -249,7 +250,7 @@ def record(vault, xb, decisions, today, last=None):
     replaced = [(k, before[k]) for k, r in changed.items() if ISSUE.match(before.get(k) or '') and r.get('outcome', '') != before[k]]
     try:
         for post_id, issue in replaced:
-            gh('issue', 'close', issue, '--reason', 'not planned', '--comment', f'Moved out of this repository in bookmark triage (now: {rows[post_id].get("area") or "ignored"}).')
+            gh('issue', 'close', issue, '--reason', 'not planned', '--comment', 'Moved out of this repository in bookmark triage.')
         opened, closed = sync(xb, rows, today)
     finally:
         save(vault, xb, rows, last or previous)

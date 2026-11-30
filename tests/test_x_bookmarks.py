@@ -67,13 +67,19 @@ class XBookmarksTest(unittest.TestCase):
     def test_sync_opens_issues_for_issue_areas_and_closes_finished_ones(self):
         rows = {}
         xb.apply(rows, [
-            {'id': '333333', 'state': 'to-research', 'area': 'work', 'author': 'co', 'title': 'Funding', 'note': 'why'},
+            {'id': '333333', 'state': 'to-research', 'area': 'work', 'author': 'co', 'title': 'Funding', 'note': 'Fits the owner private setup'},
             {'id': '111111', 'state': 'to-research', 'area': 'tooling', 'author': 'dev', 'title': 'Tool', 'note': 'why'},
         ], AREAS, '2026-11-01')
         with mock.patch.object(xb, 'gh', return_value='https://github.com/org/repo/issues/7') as gh, mock.patch.object(xb.subprocess, 'run'):
             opened, _ = xb.sync(self.cfg, rows, '2026-11-01')
         self.assertEqual(opened, ['https://github.com/org/repo/issues/7'])
-        self.assertEqual(gh.call_args.args[:4], ('issue', 'create', '-R', 'org/repo'))
+        args = gh.call_args.args
+        self.assertEqual(args[:4], ('issue', 'create', '-R', 'org/repo'))
+        body = args[args.index('--body') + 1]
+        self.assertIn('https://x.com/co/status/333333', body)
+        self.assertNotIn('private setup', body)
+        self.assertNotIn('private setup', args[args.index('--title') + 1])
+        self.assertEqual(rows['333333']['note'], 'Fits the owner private setup')
         self.assertEqual(rows['111111']['outcome'], '')
         closed_issue = json.dumps({'state': 'CLOSED', 'stateReason': 'COMPLETED', 'closedAt': '2026-11-05T10:00:00Z'})
         with mock.patch.object(xb, 'gh', return_value=closed_issue):
@@ -89,6 +95,7 @@ class XBookmarksTest(unittest.TestCase):
         with mock.patch.object(xb, 'gh', side_effect=lambda *a: calls.append(a) or ''):
             xb.record(self.vault, self.cfg, [{'id': '333333', 'state': 'to-research', 'area': 'tooling', 'outcome': ''}], '2026-11-07')
         self.assertEqual(calls[0][:3], ('issue', 'close', 'https://github.com/org/repo/issues/7'))
+        self.assertNotIn('tooling', calls[0][calls[0].index('--comment') + 1])
         row = xb.load(self.vault, self.cfg)[0]['333333']
         self.assertEqual((row['area'], row['outcome'], row['date']), ('tooling', '', '2026-11-07'))
 

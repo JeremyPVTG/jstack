@@ -31,3 +31,7 @@ bird stops working (it is marked deprecated on npm at 0.8.0), the ignored share 
 ## Amendment (2026-11-09)
 
 The owner's area names and the per-area counts of the first run were removed from this public record. The decision is unchanged.
+
+## Amendment (2026-11-30)
+
+Issues opened for an issue area now carry only the post link and the classifier's title. The triage note is written for the owner and can name them, their setup or their accounts; it stays in the private ledger. Two issues opened on 2026-11-30 in a public repository copied the note into their bodies and had to be edited by hand. A separate public note from the classifier was rejected: it would still be model-written text going straight to a public page, and the person working the issue reads the post anyway. The triage rules now also say the title must describe the post's subject only, because it becomes the issue title. The comment that closes an issue when a bookmark moves to another area no longer names that area.
