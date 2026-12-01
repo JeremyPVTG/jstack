@@ -26,7 +26,7 @@ This is a launch gate: do not call the launch tool until all three rows are comp
 ## 3. Write the brief
 
 - With a user-only owner, the message is `/<skill> <brief>`: the command, then the brief as its arguments. Otherwise the message is the brief.
-- The brief includes the three-collection selection record and a closing retrospective requirement from step 5 that names j-launch, so the thread loads the filing steps from their source.
+- The brief includes the three-collection selection record and the closing requirements from step 5 (retrospective, reports, settling), naming j-launch so the thread loads them from their source. It also gives the launching thread's id (in T3 Code, the sender id on a thread you launched earlier, or your own thread id) for the reports in step 5.
 - The brief holds: the goal and done line; links to the work item and its inputs; each skill by name with when to use it; decisions made in this conversation that no file holds yet; traps found here, with their evidence; what is ruled out; and when to stop for the owner.
 - Check every command, workflow, path, skill and credential the brief names against where the thread will start, including what each command offered as a check or dry run changes, then fix, move to the stops, or drop each one that fails: [Brief checks](references/brief-checks.md).
 - When the brief has the thread show a draft before posting, it also says: split the draft into parts under the host's mid-turn message limit (4,000 characters in T3 Code), confirm every part was sent, and only then ask for approval, in a separate later call, never in the same batch as a send.
@@ -35,11 +35,11 @@ This is a launch gate: do not call the launch tool until all three rows are comp
 
 ## 4. Launch and check
 
-- Start one top-level thread under the host's rules for new threads: a fresh worktree from the base, the owner's model and modes unless the owner named others, and a title naming the work item.
-- Read the thread's activity once after it starts. Each user-only skill must show as loaded (its instructions in the thread, not your command as plain text), and the thread must be working on the item you named. If a command arrived as text, give the owner the exact command to type there.
+- Place the thread. Code work in a GitHub repository that needs nothing from this machine goes to the provider's cloud agent; [Lifecycle](references/lifecycle.md#placement) says what qualifies, how to launch it and what the brief adds. When the cloud is unavailable, place it locally and tell the owner why. Everything else is one top-level thread under the host's rules for new threads: a fresh worktree from the base, the owner's model and modes unless the owner named others, and a title naming the work item.
+- Read the thread's activity once after it starts (a cloud session: its draft PR). Each user-only skill must show as loaded (its instructions in the thread, not your command as plain text), and the thread must be working on the item you named. If a command arrived as text, give the owner the exact command to type there.
 - Hand back the thread's link, each skill with how it was loaded, the work item's link, and anything the owner must type or decide.
 
-## 5. Close with a routing retrospective
+## 5. Close with a routing retrospective, reports and cleanup
 
 Require the launched thread to finish with a short retrospective after verification, or when blocked. Use mattpocock `retro` if available and permitted by its invocation metadata; otherwise perform this bounded review directly. Do not start a replacement thread, delegate, or extra model call for this step or its filing.
 
@@ -53,3 +53,13 @@ File each **retro finding** in jstack's public tracker (`JeremyPVTG/jstack` on G
 2. **Search.** List open findings with `gh issue list --repo JeremyPVTG/jstack --label retro-finding --search "<keywords>"` and read the likely matches. A match is an open finding about the same failure in the same owning skill.
 3. **Draft.** Write sanitized text: no thread transcripts, personal paths, account or provider routing, secrets or customer details. Name the **owning skill** and its collection (the skill whose text would change, not necessarily j-launch), then state what the agent did, what should have happened, how to check it, and the vault page's path. For a match, draft a comment adding this evidence; otherwise draft a new issue titled with what should happen.
 4. **Approve and file.** Show the owner the exact text and file only what they approve: the comment on the match, or a new issue labelled `retro-finding` and `needs-triage`. A rejected draft files nothing. Filing is done when every finding is filed, added to its match or rejected, and the report links each issue or comment.
+
+**Reports.** The thread reports to the launching thread through the host's thread messaging (T3 Code: `t3_thread_send` to the id the brief gave; without one, the sender of the thread's first message) at every stop that waits on the owner, saying what it needs, and once at the end. A cloud session reports in its PR instead ([Lifecycle](references/lifecycle.md#reports-from-the-cloud)). The final report, sent last when the work is done or blocked, is a handoff that holds:
+
+- the result: what merged or shipped (PR, commit), or where the thread stopped and why, and anything it leaves open (a watched PR, a question, background work);
+- **next steps:** what the launcher should do now (sync a local checkout, launch what this unblocked), open items for later work, and anything the owner must decide;
+- **retro findings:** each one with its issue or comment link, or marked rejected; "none" when the review found none.
+
+If the send fails, the same handoff goes in the thread's final message. The launcher acts on the next steps and relays the findings to the owner.
+
+**Settle and clean up.** In the same turn as its final report, the thread settles itself (T3 Code: `t3_thread_organize` with `settle`, which applies at turn end) when it watches no PR, has no open question and runs nothing in the background; otherwise the launcher settles it once what the report left open has cleared. The launcher, not the child, then removes the child's local worktree, only after the checks in [Lifecycle](references/lifecycle.md#worktree-removal) prove nothing would be lost. A weekly sweep there lists what a departed launcher left, for the owner to approve.
