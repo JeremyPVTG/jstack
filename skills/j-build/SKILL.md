@@ -25,17 +25,11 @@ If the task grows mid-way (a second cause, a gated file, a new dependency), stop
 
 ## Stops
 
-Stop and ask when the work needs a secret or credential, spends money, takes an irreversible or outward action (production deploy, DNS or host change, force-push, deleting data, messaging people), narrows or reverses a recorded decision, or depends on unmerged work; plus every stop the build file or the brief names. Building locally while waiting on an upstream change is fine when the design is settled; stop before pushing.
+Stop and ask when the work needs a secret or credential, spends money, takes an irreversible or outward action (production deploy, DNS or host change, force-push, deleting data, messaging people), narrows or reverses a recorded decision, or depends on unmerged work; plus every stop the build file or the brief names. Building while waiting on an upstream change is fine when the design is settled; stop before pushing.
 
 ## Where the build runs
 
-Builds run in a Claude cloud session. Building on this machine is allowed only when the work needs it (computer use, the host's preview, desktop apps, local files or local secrets) or the repository's rules keep a step local; say which in the brief. [Placement and launch](../j-launch/references/lifecycle.md#placement) has the exceptions and the recipe. Inside a cloud session, run every stage there. Running locally on work that can run in the cloud, hand the build off:
-
-1. Run stages 0 to 2 here, read-only.
-2. Start a cloud session with `claude --cloud` by that recipe. Its brief holds your stage 0 restatement, the diagnosis with its evidence, the chosen option, the branch name and the build file's path, and tells it to run j-build's stages 3, 5 and 6 (build, verify, draft PR) and report through the PR as [Reports from the cloud](../j-launch/references/lifecycle.md#reports-from-the-cloud) says. If the launch fails, stop and ask the owner; do not build locally instead.
-3. Watch the PR (T3 Code: `watch_pull_request`). Relay each stop the session posts there to the owner, and send answers with `claude -p "<answer>" --cloud <session-id>`.
-4. When the PR is ready, run stage 4 on its diff. Send confirmed findings to the session the same way, and confirm each fix on the new head.
-5. Report (stage 7) with the session link, the PR and its head commit.
+Builds run in a Claude cloud session. Build on this machine only for an exception j-launch's [placement rules](../j-launch/references/lifecycle.md#placement) list (the work needs this machine, or the repository's rules keep a step local), and name it in the brief. Running here on work the cloud can take, [hand the build off](references/cloud-handoff.md). Inside a cloud session, run the stages the brief that started it names, or every stage when it names none.
 
 ## 0. Brief
 

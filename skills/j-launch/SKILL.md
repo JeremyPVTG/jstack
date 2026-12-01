@@ -35,7 +35,7 @@ This is a launch gate: do not call the launch tool until all three rows are comp
 
 ## 4. Launch and check
 
-- Place the thread. Build work runs in a Claude cloud session, launched with `claude --cloud`; it runs locally only when it needs this machine, and the brief names why. If the cloud launch fails, stop and ask the owner; never fall back to local on your own. [Lifecycle](references/lifecycle.md#placement) lists the exceptions, the launch recipe and what the brief adds. A local thread is one top-level thread under the host's rules for new threads: a fresh worktree from the base, the owner's model and modes unless the owner named others, and a title naming the work item.
+- Place the thread. Build work runs in a Claude cloud session, launched with `claude --cloud`; it runs locally only for an exception [Lifecycle](references/lifecycle.md#placement) lists, and the brief names it. If the cloud launch fails, stop and ask the owner; never fall back to local on your own. Lifecycle also has the launch recipe and what the brief adds. A local thread is one top-level thread under the host's rules for new threads: a fresh worktree from the base, the owner's model and modes unless the owner named others, and a title naming the work item.
 - Read the thread's activity once after it starts (a cloud session: its draft PR). Each user-only skill must show as loaded (its instructions in the thread, not your command as plain text), and the thread must be working on the item you named. If a command arrived as text, give the owner the exact command to type there.
 - Hand back the thread's link, each skill with how it was loaded, the work item's link, and anything the owner must type or decide.
 
