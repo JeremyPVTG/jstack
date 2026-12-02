@@ -1,36 +1,51 @@
 # Thread lifecycle
 
-Where a launched thread runs, how it reports from the cloud, and how its local worktree is removed. Facts about cloud sessions were checked against Claude Code 2.1.333 on 2026-11-30.
+Where a launched thread runs, how to start a cloud session, how it reports from the cloud, and how a local worktree is removed. Facts about cloud sessions were checked against Claude Code 2.1.333 on 2026-11-30 and 2026-12-01.
 
 ## Placement
 
-The cloud takes code work in a GitHub repository that needs only what is pushed there: no computer use, host preview, desktop apps, local files, local secrets or unpushed commits, and an owner skill the cloud session can load. Everything else gets a local worktree. Local disk is the reason: worktrees left behind by finished threads add up to hundreds of gigabytes. Another provider's cloud agent qualifies when it starts from the pushed base, can open a PR, and the launcher can watch that PR.
+Build work (code changes in a GitHub repository, including a j-build run) runs in a Claude cloud session. It runs locally only when it needs the machine: computer use, the host's preview, desktop apps, local files (including a user-only owner skill installed only here) or local secrets. The brief names which one; "the cloud is unavailable" is not a reason. Push unpushed commits the work needs instead of keeping it local. When a repository's rules require a local step or receipt (a ship script that must run on the owner's machine), they decide whether that step or the whole build stays local; follow them. A cloud session cannot post a commit status or check run (see [Launch](#launch)), so a step that posts one runs outside the session. Other work (research, decisions, writing) gets a local worktree; leftover worktrees fill local disk, which is why builds go to the cloud.
 
-**Claude cloud sessions** (Claude Code on the web) start from the launcher's shell, in a clean checkout of the repository:
+**When a launch fails, stop.** Report the command's error to the owner and ask how to proceed; do not place the work locally on your own. Before reporting, check the causes in [Launch](#launch) step 6.
 
-```
-claude --cloud "<brief>"
-```
+## Launch
 
-The session clones the checkout's current branch from GitHub, whichever branch that is, so the brief's first instruction is to start a new branch from the pushed base (`git fetch origin <base>` and `git switch -c <branch> origin/<base>`), and the brief names that branch. Record the session id and link the command prints. It works only with:
+The owner sets up, once per machine, a Claude config directory used only for cloud sessions and names it in their personal instructions. One sign-in serves every repository. With no directory named, stop and ask the owner to set one up:
 
-- a claude.ai sign-in (`claude auth login`); a shell signed in with a long-lived token or an API key gets "Cloud sessions need a claude.ai sign-in" or "Unable to get organization UUID";
-- the organization's cloud sessions turned on;
-- the Claude GitHub App installed on the repository. Without it, `--cloud` uploads a bundle of the local checkout, uncommitted changes included, even when GitHub is connected through `/web-setup`.
+1. **Sign-in.** An interactive `claude auth login` with a claude.ai subscription, in that directory (`CLAUDE_CONFIG_DIR=<dir>`). A long-lived token (`claude setup-token`) or an API key is refused ("Cloud sessions need a claude.ai sign-in", "Unable to get organization UUID"). In the directory's `.claude.json`, set `hasCompletedOnboarding` to true, or the theme picker blocks a scripted run.
+2. **Before every launch,** set `projects.<checkout path>.hasTrustDialogAccepted` to true in that `.claude.json` for the checkout you launch from, or the trust dialog blocks the run. From a git worktree, trust the main checkout's path (the directory holding `git rev-parse --git-common-dir`); trusting only the worktree's path still shows the dialog.
+3. **Environment for every call.** Unset `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` and `ANTHROPIC_BASE_URL` (an agent shell may point them at a proxy, and they override the sign-in) and set `CLAUDE_CONFIG_DIR` to the directory.
+4. **Start the session** from a clean checkout of the repository on its pushed base. `--cloud` refuses a non-interactive terminal, so give it one with `script`:
 
-When any of these fails, launch in a local worktree and tell the owner which one blocked the cloud. The Agent tool's `remote` isolation is a subagent, not a thread, and can fall back to a local worktree; it is not a cloud placement.
+   ```
+   env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u ANTHROPIC_BASE_URL CLAUDE_CONFIG_DIR=<dir> \
+     script -q <log> claude --cloud "<brief>" < /dev/null
+   ```
 
-A cloud session has the repository, its `.claude/` settings and skills, and what the cloud environment's setup script installs. It lacks the owner's installed skills, personal instructions, vault and local MCP servers unless the environment adds them, and its network is limited to package registries and GitHub by default. Check each skill the brief names against that; for a jstack skill it lacks, the brief says to read `https://raw.githubusercontent.com/JeremyPVTG/jstack/main/skills/<name>/SKILL.md` and the files it links. A user-only owner skill the session lacks keeps the work local. Its `gh` reaches GitHub through a proxy that accepts REST calls only, for the session's own repository: `gh pr` and `gh issue` fail, so the brief says to open the PR with `gh api`.
+   On Linux the form is `script -q -c '<command>' <log>` (not yet tested). The log holds "Created cloud session", the session's claude.ai/code link and `claude --teleport <session-id>`; record the id and link. The session clones the checkout's current branch from GitHub and works on a new `claude/` branch made from it. The clone holds only that branch, so the brief's first instruction is to fetch the base by its full refspec and start the named branch from it (`git fetch origin +refs/heads/<base>:refs/remotes/origin/<base>` and `git switch -c <branch> origin/<base>`); a plain `git fetch origin <base>` leaves `origin/<base>` missing, and tools that diff against the base fail. The brief also says to run any command that can take over a minute detached (`nohup sh -c '<command>; echo $? > <exit file>' > <log> 2>&1 &`) and poll it with commands that return within a minute: a session left on one long foreground command can stop reporting and miss follow-ups.
+5. **Follow-ups** need no terminal: `claude -p "<message>" --cloud <session-id> --output-format json < /dev/null`, with the same environment, prints `{"ok": true, ...}` and does not wait for a reply.
+6. **When it fails:**
+   - The run hangs or exits without a session id: the checkout's path is not trusted (step 2; from a worktree, the main checkout's path).
+   - "Branch <name> is not on GitHub": the session started from an older pushed commit or the default branch. Push, or launch from the base.
+   - The session's `origin` is not GitHub: the checkout's remote is not a plain github.com URL, or the Claude GitHub App is not installed on the repository, so `--cloud` uploaded a bundle of the local checkout, uncommitted changes included.
+   - Only public repositories are reachable: the directory is signed in to a claude.ai account that has not connected GitHub, or not the one that did.
+   - A sign-in or organization error: a variable from step 3 is still set, or the organization has cloud sessions turned off.
+
+The Agent tool's `remote` isolation is a subagent, not a thread, and can fall back to a local worktree; it is not a cloud placement.
+
+A cloud session has the repository, its `.claude/` settings and skills, and what the cloud environment's setup script installs. It lacks the owner's installed skills, personal instructions, vault and local MCP servers unless the environment adds them, and its network is limited to package registries and GitHub by default. Check each skill the brief names against that; for a jstack skill it lacks, the brief says to read `https://raw.githubusercontent.com/JeremyPVTG/jstack/main/skills/<name>/SKILL.md` and the files it links. Its `gh` and `curl` reach GitHub through a proxy, for the session's own repository only, that swaps whatever token is sent (a personal token in `GH_TOKEN` too) for the Claude GitHub App's. Reads may work over GraphQL (`gh pr view` did, contrary to the docs); writes go through REST, so the brief says to open and edit the PR with `gh api`. The proxy refuses some write paths with its own 403 ("Write access to this GitHub API path is not permitted through this proxy.") for any credential: commit statuses and check runs are among them. Before a long run whose plan needs a GitHub write other than pushing and opening or editing a PR, test that write once from the session.
 
 ## Reports from the cloud
 
-A cloud session can message the launcher only while Remote Control is connected, so it reports through its PR. The brief tells it to:
+A cloud session can message the launcher only while Remote Control is connected, so it reports through its PR. Comments it posts appear under the session owner's name, via the Claude GitHub App, and the proxy appends a "Generated by Claude Code" footer that the `attribution` setting does not remove. When the owner's rules forbid AI credit on what is posted in their name, the session reports in the PR's description (edited with `gh api`), with no attribution line, keeping the link and skills already there, and pushes a commit with each report (an empty one if nothing changed) so the launcher's watch sees it; a relay the repository provides is the other option. Below, "post" means the channel the brief chose. The brief tells it to:
 
 1. Push its branch and open a draft PR early, with the session's link and the skills it loaded in the body.
-2. At each stop that waits on the owner, push its work, then comment on the PR with what it needs, and wait for the answer in its own session. An idle session can still take an answer until its environment expires.
-3. Put the final report in the PR as a comment: the same handoff as step 5, with each retro finding drafted in full (evidence, owning skill, proposed text) instead of filed.
+2. At each stop that waits on the owner, post what it needs, then push its work, and wait for the answer in its own session. An idle session can still take an answer until its environment expires.
+3. Post the final report: the same handoff as j-launch SKILL.md step 5, with each retro finding drafted in full (evidence, owning skill, proposed text) instead of filed.
 
-The launcher finds the PR by the branch the brief named (`gh pr list --head <branch>`), checks its body for the loaded skills, and watches it (T3 Code: `watch_pull_request`). It relays each stop and the final report to the owner, answers through the session's link or `claude -p "<answer>" --cloud <session-id>`, and runs the retro filing steps (evidence, search, approval) for the drafted findings itself.
+The launcher finds the PR by the branch the brief named (`gh pr list --head <branch>`), checks its body for the loaded skills, and watches it (T3 Code: `watch_pull_request`); when the session reports in the description, the launcher re-reads it on each push, since an edit alone may not notify. It relays each stop and the final report to the owner, answers through the session's link or a follow-up ([Launch](#launch) step 5), and runs the retro filing steps (evidence, search, approval) for the drafted findings itself.
+
+When no PR appears (the session stopped before opening one), read its conversation without a terminal: from a fresh clone of the repository in a temporary directory, with the environment from [Launch](#launch) and the clone's path trusted, run `claude -p "Reply with only: ok" --teleport <session-id> --model haiku < /dev/null`. It copies the session's conversation into `<config dir>/projects/<encoded clone path>/<new id>.jsonl`, readable with `jq`. Each read is a paid local turn, so read only when the PR is silent.
 
 ## Worktree removal
 

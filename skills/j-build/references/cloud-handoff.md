@@ -1,0 +1,9 @@
+# Hand the build to a cloud session
+
+For a j-build run on this machine whose work can run in a Claude cloud session. The launch recipe, the exceptions and the report rules are in j-launch's [lifecycle reference](../../j-launch/references/lifecycle.md), installed with j-launch (same pack); without it, stop and ask the owner.
+
+1. **Here, read-only:** stages 0 to 2.
+2. **Start the session** by lifecycle's [Launch](../../j-launch/references/lifecycle.md#launch) steps. The brief holds your stage 0 restatement, the diagnosis with its evidence, the chosen option, the branch name and the build file's path, plus what lifecycle says a cloud brief adds (fetch the base and switch to the named branch first, run long commands detached, where to read jstack skills, `gh api` for GitHub writes, and where to report). It tells the session to run j-build's stages 3, 5 and 6 only (build, verify, draft PR), and to report through the PR as [Reports from the cloud](../../j-launch/references/lifecycle.md#reports-from-the-cloud) says. If the launch fails, stop and ask the owner; do not build locally instead.
+3. **Watch the PR** (T3 Code: `watch_pull_request`). Relay each stop the session posts to the owner; send answers as Launch step 5 sends follow-ups, with its environment.
+4. **Review.** When the session posts its verify results, fetch the PR head into a checkout of its own (`git fetch origin pull/<n>/head` and `git worktree add <dir> FETCH_HEAD`) and run stage 4 there by the "Elsewhere" route in [review.md](review.md): lenses and refuters, but no local fixes. Send the confirmed findings to the session, which fixes them, re-runs stage 5's checks and posts the new head with the results. Confirm each fix on that head (j-review confirm mode). CLEAN needs those checks to have passed on that head.
+5. **Report** (stage 7) with the session link, the PR, the head that passed and its check results. Remove the review checkout.

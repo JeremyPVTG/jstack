@@ -25,7 +25,11 @@ If the task grows mid-way (a second cause, a gated file, a new dependency), stop
 
 ## Stops
 
-Stop and ask when the work needs a secret or credential, spends money, takes an irreversible or outward action (production deploy, DNS or host change, force-push, deleting data, messaging people), narrows or reverses a recorded decision, or depends on unmerged work; plus every stop the build file or the brief names. Building locally while waiting on an upstream change is fine when the design is settled; stop before pushing.
+Stop and ask when the work needs a secret or credential, spends money, takes an irreversible or outward action (production deploy, DNS or host change, force-push, deleting data, messaging people), narrows or reverses a recorded decision, or depends on unmerged work; plus every stop the build file or the brief names. Building while waiting on an upstream change is fine when the design is settled; stop before pushing.
+
+## Where the build runs
+
+Builds run in a Claude cloud session. Build on this machine only for an exception j-launch's [placement rules](../j-launch/references/lifecycle.md#placement) list (the work needs this machine, or the repository's rules keep a step local), and name it in the brief. Running here on work the cloud can take, [hand the build off](references/cloud-handoff.md). Inside a cloud session, run the stages the brief that started it names, or every stage when it names none.
 
 ## 0. Brief
 
