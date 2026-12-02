@@ -8,7 +8,8 @@
     "j-build",
     "j-review",
     "j-deliver",
-    "j-launch"
+    "j-launch",
+    "j-survey"
   ],
   "maintainer": [
     "j-skill-audit"
