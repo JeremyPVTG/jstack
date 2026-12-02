@@ -32,7 +32,7 @@ Done when every check has a result, or the reason it could not run, for every th
 
 ## 3. Sort
 
-Put each thread in exactly one group:
+Put each thread except subagent records in exactly one group:
 
 - **Finished:** every check in step 2 came back clean.
 - **Running:** a run is active and making progress, or the thread waits on its own background task or watched PR, and nothing waits on the owner; or the owner is driving the thread live ([Whose thread it is](references/checks.md#whose-thread-it-is)).
@@ -56,7 +56,7 @@ A thread this thread does not own gets only what the owner's answer names for it
 - **Resume:** unsettle it, then send it a brief with the state the survey found (the unpushed commits, the open ticket, what its last run was doing when it stopped), what to do next, and where to report (T3 Code: `t3_thread_send`, mode `auto`). A cloud child gets the brief through Lifecycle's [answer route](../j-launch/references/lifecycle.md#reports-from-the-cloud).
 - **Answer a pending question:** respond with the owner's selections verbatim.
 - **Settle or clean up:** settle it, and remove only what the owner approved: a worktree by Lifecycle's removal step, a scratch folder by its [scratch folder](../j-launch/references/lifecycle.md#scratch-folders) step.
-- **Subagent record**, whoever owns its parent: settle it when it is idle and its parent is settled or sorted Finished; leave it while its parent runs.
+- **Subagent record**, whoever owns its parent: settle it when its parent is settled or sorted Finished and has no pending background task; leave it otherwise, and never remove the worktree it records.
 
 Merging, approving permissions and deploying stay with the owner.
 
