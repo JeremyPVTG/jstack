@@ -58,6 +58,15 @@ The launcher removes a finished child's local worktree; the child cannot do it s
 
 Then, from the owning repository's main checkout, run `git worktree remove <worktree>` without `--force`. When git refuses, stop and report its reason.
 
+## Scratch folders
+
+A child can work in a folder that is not a git checkout: a host scratch workspace, often the path a thread records with no branch, or one where `git -C <folder> rev-parse --show-prefix` fails or prints a non-empty prefix (the folder sits inside another checkout). The checks above miss it, and it can hold the only copy of saved data, scripts or notes. When its thread is settled and has sent any final report it owed, and nothing else uses the folder (no unsettled thread records it or a path inside it, and `lsof +D <folder>` lists no process other than that thread's own idle session):
+
+1. List it to the owner with what it holds: entry count, total size, and the larger or newer files by name (`find <folder> | wc -l`, `du -sh <folder>`).
+2. On the owner's approval only, archive it where the owner keeps archives (ask when none is named): `tar -czf <archive>.tgz -C <parent> <name>`. An empty folder (one entry, the folder itself) needs no archive: go to step 4.
+3. Check the archive: step 2's `tar -czf` exited 0, `find <folder> > /dev/null` exits 0, and `tar -tzf <archive>.tgz | wc -l` equals `find <folder> | wc -l` (both count the folder itself). Otherwise, stop and report the exit codes and both counts.
+4. Delete the folder once the counts match (or it is empty), and tell the owner where any archive is.
+
 ## Backup sweep
 
-A launcher can end or be settled before its children finish. One weekly scheduled task per machine (T3 Code: `schedule_task`; check the existing scheduled tasks before creating one) covers those: across the host's projects, it lists every worktree whose thread is settled and that passes checks 3 and 4, with each check's result, and asks the owner which to remove. It removes only the ones the owner approves, by the step above, and changes nothing else.
+A launcher can end or be settled before its children finish. One weekly scheduled task per machine (T3 Code: `schedule_task`; check the existing scheduled tasks before creating one) covers those: across the host's projects, it lists every worktree whose thread is settled and that passes checks 3 and 4, with each check's result, and every scratch folder a settled thread recorded, with what it holds ([Scratch folders](#scratch-folders) step 1). It asks the owner which to remove, removes only the ones the owner approves, by the steps above, and changes nothing else.
