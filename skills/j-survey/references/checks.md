@@ -23,7 +23,7 @@ T3 Code: `t3_thread_read` returns most of these in one call.
 - **Settled**, and when. Not settled yet is clean; step 5 settles it. A settled time equal to a cancelled run's end time means the stop settled it, not the work.
 - **Pending questions** (T3 Code: `t3_pending_request` `list`, then `read` each one). The list leaves out permission approvals: a thread whose status is waiting with no listed request and no awaited background task is waiting on an approval.
 - **Background tasks and watched PRs** (T3 Code: `pendingBackgroundTasks`, and `pullRequests[].watching` in the thread read or listing).
-- **Final report.** A child's final report to the thread it reports to: its launcher, or this thread when this thread took it over (search that thread's history for messages from the child), or for a cloud child, its final PR comment. The owner's own threads and subagent records have none. Everything the report named as still open must have cleared.
+- **Final report.** A child's final report to the thread that drives it now: its launcher, or the thread that took it over (search that thread's history for messages from the child), or for a cloud child, its final PR comment. The owner's own threads and subagent records have none. Everything the report named as still open must have cleared.
 
 ## The work
 
