@@ -10,7 +10,11 @@ Build work (code changes in a GitHub repository, including a j-build run) runs i
 
 ## Launch
 
-The owner sets up, once per machine, a Claude config directory used only for cloud sessions and names it in their personal instructions. One sign-in serves every repository. With no directory named, stop and ask the owner to set one up:
+The owner sets up, once per machine, a Claude config directory used only for cloud sessions and names it in their personal instructions. One sign-in serves every repository. With no directory named, stop and ask the owner to set one up.
+
+A cloud session draws on the usage limits of the account its directory is signed in to. An owner with several accounts can set up one directory per account and name, in their personal instructions, how to choose among them (a list, a weighting, or a command that prints a directory). Choose a directory for each launch as those instructions say, so parallel launches spread across accounts, and record the account the session runs on with its id and link. Follow-ups to a session use the directory that launched it. When a launch or a running session stops on a usage limit, relaunch the remaining work from another directory rather than waiting for the reset.
+
+For each directory:
 
 1. **Sign-in.** An interactive `claude auth login` with a claude.ai subscription, in that directory (`CLAUDE_CONFIG_DIR=<dir>`). A long-lived token (`claude setup-token`) or an API key is refused ("Cloud sessions need a claude.ai sign-in", "Unable to get organization UUID"). In the directory's `.claude.json`, set `hasCompletedOnboarding` to true, or the theme picker blocks a scripted run.
 2. **Before every launch,** set `projects.<checkout path>.hasTrustDialogAccepted` to true in that `.claude.json` for the checkout you launch from, or the trust dialog blocks the run. From a git worktree, trust the main checkout's path (the directory holding `git rev-parse --git-common-dir`); trusting only the worktree's path still shows the dialog.
@@ -30,6 +34,7 @@ The owner sets up, once per machine, a Claude config directory used only for clo
    - The session's `origin` is not GitHub: the checkout's remote is not a plain github.com URL, or the Claude GitHub App is not installed on the repository, so `--cloud` uploaded a bundle of the local checkout, uncommitted changes included.
    - Only public repositories are reachable: the directory is signed in to a claude.ai account that has not connected GitHub, or not the one that did.
    - A sign-in or organization error: a variable from step 3 is still set, or the organization has cloud sessions turned off.
+   - A usage-limit error: that directory's account has reached its limit. Launch from another directory when the owner has named several; otherwise report the reset time to the owner.
 
 The Agent tool's `remote` isolation is a subagent, not a thread, and can fall back to a local worktree; it is not a cloud placement.
 
