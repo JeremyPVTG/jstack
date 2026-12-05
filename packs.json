@@ -9,7 +9,8 @@
     "j-review",
     "j-deliver",
     "j-launch",
-    "j-survey"
+    "j-survey",
+    "j-decide"
   ],
   "maintainer": [
     "j-skill-audit"
