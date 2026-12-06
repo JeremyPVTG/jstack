@@ -43,4 +43,18 @@ for (const [name, [args, scenario, want]] of Object.entries(cases)) {
   if (result.verdict !== want) failures++
   console.log(`${result.verdict === want ? 'ok  ' : 'FAIL'} ${name}: ${result.verdict} (want ${want})`)
 }
+// The correctness and tests lenses get the checklist's mechanical rules as numbered items; the rules lens reads the checklist itself.
+const prompts = {}
+const capture = async (prompt, { label }) => { prompts[label] = prompt; return { findings: [] } }
+const rule = 'Retried writes carry an idempotency key.'
+await run({ checklist: [rule, 'Concurrency-sensitive code has a forced-interleaving test.'] }, capture)
+for (const [label, want] of [['review:correctness', true], ['review:tests', true], ['review:rules', false]]) {
+  const ok = prompts[label].includes(`1. ${rule}`) === want && prompts[label].includes('2. Concurrency-sensitive code') === want
+  if (!ok) failures++
+  console.log(`${ok ? 'ok  ' : 'FAIL'} checklist items in ${label}: ${want ? 'present' : 'absent'}`)
+}
+await run({}, capture)
+const bare = !Object.values(prompts).some((p) => p.includes('review checklist sets'))
+if (!bare) failures++
+console.log(`${bare ? 'ok  ' : 'FAIL'} no checklist: no items section`)
 process.exit(failures ? 1 : 0)

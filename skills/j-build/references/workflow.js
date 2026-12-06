@@ -10,13 +10,15 @@ export const meta = {
   ],
 }
 
-// args: { goal: string, base: string, buildFile?: string, checks?: string[] }
-// goal is one neutral sentence; base, buildFile and checks come from the repository's build file.
+// args: { goal: string, base: string, buildFile?: string, checks?: string[], checklist?: string[] }
+// goal is one neutral sentence; base, buildFile and checks come from the repository's build file; checklist holds the
+// mechanical rules of the review checklist it names, copied word for word, for the correctness and tests lenses.
 // Fails closed: CLEAN only when every lens ran and every finding was refuted or fixed; when something was fixed,
 // every check must pass afterwards. With nothing fixed the code is unchanged, and j-build's Verify stage runs the checks.
 const goal = (args && args.goal) || 'the change on this branch'
 const base = (args && args.base) || 'origin/main'
 const checks = (args && args.checks) || []
+const checklist = (args && args.checklist) || []
 const buildFile = (args && args.buildFile) || 'the build file AGENTS.md (or CLAUDE.md) names for building'
 
 const FINDINGS = {
@@ -85,10 +87,12 @@ const FIXED = {
 const skill = (mode) => `Load the j-review skill and follow it in ${mode} mode. The repository's build file is ${buildFile}; read it.`
 const scope = `${skill('assess')}\n\nThe change under review, in the current directory: \`git diff ${base}...HEAD\` (committed), \`git diff HEAD\` (staged and unstaged), and every untracked file \`git status --short\` lists (read those directly; plain git diff skips them). Its goal: ${goal}. Read the changed files and whatever they call. Report only defects with a concrete failure path; no style or formatting notes. Return an empty list when you find nothing real.`
 
+const items = checklist.length ? `\n\nThe repository's review checklist sets these mechanical rules. Check every one the change touches and report each breach as a finding:\n${checklist.map((c, i) => `${i + 1}. ${c}`).join('\n')}` : ''
+
 const LENSES = [
-  { key: 'correctness', prompt: `${scope}\n\nLens: correctness. Wrong results, crashes, resource leaks, races, error paths that leave state behind, contract mismatches with the caller (read the caller's code, not just the docs).` },
+  { key: 'correctness', prompt: `${scope}\n\nLens: correctness. Wrong results, crashes, resource leaks, races, error paths that leave state behind, contract mismatches with the caller (read the caller's code, not just the docs). A write that can run twice (a retry, or a rerun or redelivery of the event that started it: CI workflows, webhooks, queues, scheduled jobs) is a retried write: without a replay key or guard, can the replay undo a newer change? A check then a write, or two runs close together, is a race: trace a forced interleaving of each.${items}` },
   { key: 'rules', prompt: `${scope}\n\nLens: the repository's own rules. Read AGENTS.md (or CLAUDE.md), the build file, and any principles or decision records they point to. Report changes that break those rules, or that contradict a recorded decision without adding a new decision record.` },
-  { key: 'tests', prompt: `${scope}\n\nLens: tests. Behaviour the change adds that no test exercises, tests that pass for the wrong reason, timing races in tests, fakes that diverge from the real interface they stand in for.` },
+  { key: 'tests', prompt: `${scope}\n\nLens: tests. Behaviour the change adds that no test exercises, tests that pass for the wrong reason, timing races in tests, fakes that diverge from the real interface they stand in for. Concurrency-sensitive or retried writes need a test that forces the interleaving or replay against the real store; a test that only inspects generated SQL or call order does not count.${items}` },
 ]
 
 const describe = (f, i) => `${i}. (${f.severity}) ${f.file}:${f.line || '?'}: ${f.claim}. Failure: ${f.failure}`
