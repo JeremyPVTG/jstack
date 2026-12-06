@@ -59,7 +59,7 @@ Exit: it compiles, lints, and its own tests pass.
 
 ## 4. Review
 
-Three fresh reviewers, each told only the diff, the brief and the build file's path, never your conclusions: correctness, the repo's rules, tests. Findings are merged by root cause, then each is refuted independently; only confirmed ones are fixed; the result ends with a verdict, CLEAN or FINDINGS. Each lens is j-review in assess mode; each refutation is j-review in confirm mode. For Small or docs-only work you may check the findings yourself instead of with separate refuters; say so in the report. [How](references/review.md).
+Three fresh reviewers, each told only the diff, the brief, the build file's path and (correctness and tests) the repo review checklist's mechanical rules as explicit items, never your conclusions: correctness, the repo's rules, tests. Findings are merged by root cause, then each is refuted independently; only confirmed ones are fixed; the result ends with a verdict, CLEAN or FINDINGS. Each lens is j-review in assess mode; each refutation is j-review in confirm mode. For Small or docs-only work you may check the findings yourself instead of with separate refuters; say so in the report. [How](references/review.md).
 
 Exit: `VERDICT: CLEAN`, meaning every lens ran, every finding was refuted or fixed, and the checks passed after the fixes.
 
