@@ -58,7 +58,7 @@ Rules:
 
 ## Operations
 
-- **Research run.** Read `index.md` and relevant pages, research, capture decisive sources to `raw/`, update the pages they touch, list each new page in `index.md`, log it. Add or change one index line at a time (on the vault MCP server, `add_to_index`); rewrite the whole file only to restructure it.
+- **Research run.** Read `index.md` and relevant pages, research, capture decisive sources to `raw/`, update the pages they touch, list each new page in `index.md`, log it. Add or change one index line at a time; rewrite the whole file only to restructure it.
 - **Ingest.** A person drops a file in `raw/`: summarise it, update the pages it touches, log it.
 - **Lint.** End every session that writes here with `python3 <j-research skill>/scripts/vault_lint.py <this vault>`. Fix every error (broken links, missing frontmatter, pages missing from the index). Warnings list stale pages and orphans; re-verify stale pages the next time their topic comes up, and link orphans from a related page. Contradictions between pages need judgement, not the script: check them when updating a page.
 

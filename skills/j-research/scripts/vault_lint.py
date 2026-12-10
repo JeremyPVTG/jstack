@@ -36,7 +36,7 @@ def frontmatter(text):
     for line in text[4:end].splitlines():
         match = re.match(r'([A-Za-z_]+):\s*(.*?)\s*(?:#.*)?$', line)
         if match:
-            fields[match.group(1)] = re.sub(r'^["\']|["\']$', '', match.group(2))  # as the vault server's lint does
+            fields[match.group(1)] = re.sub(r'^["\']|["\']$', '', match.group(2))  # strip one pair of quotes around the value
     return fields
 
 
@@ -145,7 +145,7 @@ def lint(vault, today):
     indexed = {target for target, sources in inbound.items() if 'index' in sources}
     for rel in sorted(r for r in by_path.values() if r.startswith('wiki/')):
         if rel not in indexed:
-            errors.append(f'{rel}: not listed in index.md (fix: add_to_index)')
+            errors.append(f'{rel}: not listed in index.md (fix: add one line for it to index.md)')
         if not (inbound.get(rel, set()) - {'index'}):
             warnings.append(f'{rel}: orphan, no other page links to it')
     entries = [ENTRY.fullmatch(line) for line in (vault / 'index.md').read_text(errors='replace').splitlines()]

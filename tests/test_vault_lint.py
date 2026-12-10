@@ -110,13 +110,13 @@ class VaultLintTest(unittest.TestCase):
         self.assertIn('WARN  index.md: 2 entries over 280 characters (longest: B, 320)', out)
         self.assertIn('0 errors, 1 warnings', out)
 
-    def test_unlisted_page_points_at_add_to_index(self):
+    def test_unlisted_page_points_at_the_index(self):
         self.page('A', 'See [[B]].')
         self.page('B', 'See [[A]].')
         self.index('A')
         code, out = self.run_lint()
         self.assertEqual(code, 1)
-        self.assertIn('ERROR wiki/B: not listed in index.md (fix: add_to_index)', out)
+        self.assertIn('ERROR wiki/B: not listed in index.md (fix: add one line for it to index.md)', out)
 
 
 if __name__ == '__main__':
