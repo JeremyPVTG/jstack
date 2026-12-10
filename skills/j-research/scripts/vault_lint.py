@@ -36,7 +36,7 @@ def frontmatter(text):
     for line in text[4:end].splitlines():
         match = re.match(r'([A-Za-z_]+):\s*(.*?)\s*(?:#.*)?$', line)
         if match:
-            fields[match.group(1)] = re.sub(r'^["\']|["\']$', '', match.group(2))  # as the vault server's lint does
+            fields[match.group(1)] = re.sub(r'^["\']|["\']$', '', match.group(2))  # strip one pair of quotes around the value
     return fields
 
 

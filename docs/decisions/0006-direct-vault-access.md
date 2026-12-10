@@ -1,6 +1,6 @@
 # 0006: Direct vault access when the vault server is unavailable
 
-Date: 2026-11-26. Status: accepted.
+Date: 2026-11-26. Status: superseded in part by [0007](0007-direct-vault-access-by-default.md) (trigger and acknowledgement).
 
 ## Context
 
