@@ -49,7 +49,7 @@ Deliver a build plan: steps, versions, the reference you copy from, known pitfal
 
 ## 6. Compile into the vault
 
-Follow the vault's `AGENTS.md`: save each decisive source to `raw/` (never edited afterwards), create or update the `wiki/` pages the findings touch, record contradictions on the page instead of silently picking one, list each new page in `index.md` (one line, by hand; on the vault server, `add_to_index`), append one line to `log.md`, then lint, fix errors, and push with `vault_sync.sh`. Save what a future you needs to check the conclusion, not every search hit.
+Follow the vault's `AGENTS.md`: save each decisive source to `raw/` (never edited afterwards), create or update the `wiki/` pages the findings touch, record contradictions on the page instead of silently picking one, list each new page in `index.md` (one line, by hand; on the vault server, `add_to_index`), append one line to `log.md`, then lint, fix errors, and, in a git work tree, push with `vault_sync.sh`. Save what a future you needs to check the conclusion, not every search hit.
 
 ## Report
 
