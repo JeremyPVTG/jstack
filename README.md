@@ -1,6 +1,6 @@
 # jstack
 
-Skills and workflows I use in T3 Code, across all models (mostly Opus/Sol). Includes original skills, adaptations, and a short list of tools I'd recommend.
+Skills and workflows I use in T3 Code, across all models (mostly Opus/Sol). Includes original skills, adaptations, and a short list of tools I recommend.
 
 ## Start here
 
