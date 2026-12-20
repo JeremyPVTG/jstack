@@ -27,7 +27,7 @@ fi
 
 git add -A
 if ! git diff --cached --quiet; then
-  git commit -q -m "Sync from $(hostname -s) $(date -u +%Y-%m-%dT%H:%MZ)" || { log "commit failed"; exit 1; }
+  git commit -q -m "Sync from $(hostname | cut -d. -f1) $(date -u +%Y-%m-%dT%H:%MZ)" || { log "commit failed"; exit 1; }
 fi
 
 if ! git pull -q --rebase origin main; then
