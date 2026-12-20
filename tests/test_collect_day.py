@@ -7,7 +7,7 @@ import sqlite3
 import subprocess
 import tempfile
 import unittest
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / 'skills' / 'j-daily' / 'scripts' / 'collect_day.py'
@@ -15,7 +15,11 @@ spec = importlib.util.spec_from_file_location('collect_day', SCRIPT)
 cd = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(cd)
 
-TZ = ZoneInfo('America/Los_Angeles')
+try:
+    TZ = ZoneInfo('America/Los_Angeles')
+except ZoneInfoNotFoundError:
+    # Windows has no IANA time zone database; Python reads it from the tzdata package.
+    raise unittest.SkipTest('IANA time zone data not found; on Windows run: pip install tzdata')
 DAY = date(2026, 11, 7)
 START, END = cd.day_window(DAY, TZ)
 
