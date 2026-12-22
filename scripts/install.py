@@ -16,6 +16,16 @@ def present(path):
     return path.exists() or path.is_symlink()
 
 
+def link_target(path):
+    """os.readlink, without the \\\\?\\ prefix Windows adds to absolute targets."""
+    target = os.readlink(path)
+    if target.startswith('\\\\?\\UNC\\'):
+        return '\\\\' + target[8:]
+    if target.startswith('\\\\?\\'):
+        return target[4:]
+    return target
+
+
 def save(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix='.receipt-')
@@ -84,7 +94,7 @@ def rollback(args):
         backup = Path(entry['backup']) if entry['backup'] else None
         if entry['status'] == 'restored':
             continue
-        if present(dest) and not (dest.is_symlink() and os.readlink(dest) == str(source)):
+        if present(dest) and not (dest.is_symlink() and link_target(dest) == str(source)):
             raise ValueError('Refusing to replace a changed destination: ' + str(dest))
         if backup and not present(backup):
             if entry['status'] == 'planned' and present(dest):
