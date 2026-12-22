@@ -1,6 +1,7 @@
 // Runs skills/j-build/references/workflow.js against stub agents and checks the verdict in each scenario.
 // The review stage must fail closed: CLEAN only when every lens ran on a non-empty change, every finding was refuted or fixed,
-// and, after a fix, every requested check passed. Usage: node tests/j_build_workflow_sim.mjs (exit 1 on a mismatch).
+// every fix that added or replaced a mechanism passed a fresh confirm pass, and, after a fix, every requested check passed.
+// Usage: node tests/j_build_workflow_sim.mjs (exit 1 on a mismatch).
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
@@ -22,9 +23,15 @@ const stub = (s) => async (_prompt, { label }) => {
   if (label === 'merge') return s.merge
   if (label.startsWith('verify:')) return s.verify ? s.verify(label) : { refuted: true, reason: '' }
   if (label === 'fix') return s.fix
+  if (label === 'confirm-fix') return s.confirmFix
 }
 const confirm = () => ({ refuted: false, reason: '' })
 const pair = { 'review:tests': { findings: [F('a'), F('b')] }, merge: { groups: [{ members: [0], representative: 0, rootCause: 'r' }, { members: [1], representative: 1, rootCause: 's' }] } }
+// A fix of finding 1: newMechanism false is a line-level fix, true adds or replaces a mechanism, absent is no answer.
+const fixOne = (newMechanism, checks = [{ command: 'npm test', passed: true }]) =>
+  ({ fixed: [newMechanism === undefined ? { finding: 1 } : { finding: 1, newMechanism }], notFixed: [], checks })
+const oneConfirmed = { 'review:tests': { findings: [F('a')] }, verify: confirm }
+const passed = { resolved: true, newDefects: [] }
 
 const cases = {
   'no findings': [{}, {}, 'CLEAN'],
@@ -36,25 +43,58 @@ const cases = {
   'standard: one reviewer per lens': [{}, {}, 'CLEAN', ['review:correctness', 'review:rules', 'review:tests']],
   'a refuter returned nothing': [{}, { 'review:correctness': { findings: [F('a')] }, verify: () => null }, 'FINDINGS'],
   'all findings refuted': [{}, { 'review:correctness': { findings: [F('a'), F('b')] }, merge: { groups: [{ members: [0, 1], representative: 0, rootCause: 'r' }] } }, 'CLEAN'],
-  'merge dropped an index, each verified alone': [{}, { 'review:correctness': { findings: [F('a'), F('b')] }, merge: { groups: [{ members: [0], representative: 0, rootCause: 'r' }] }, verify: (l) => (l === 'verify:2' ? confirm() : { refuted: true, reason: '' }), fix: { fixed: [1], notFixed: [], checks: [{ command: 'npm test', passed: true }] } }, 'CLEAN'],
-  'confirmed and fixed, check passed': [{ checks: ['npm test'] }, { 'review:tests': { findings: [F('a')] }, verify: confirm, fix: { fixed: [1], notFixed: [], checks: [{ command: 'npm test', passed: true }] } }, 'CLEAN'],
-  'a requested check is missing': [{ checks: ['npm test', 'ruff check'] }, { 'review:tests': { findings: [F('a')] }, verify: confirm, fix: { fixed: [1], notFixed: [], checks: [{ command: 'npm test', passed: true }] } }, 'FINDINGS'],
-  'no checks ran after a fix': [{}, { 'review:tests': { findings: [F('a')] }, verify: confirm, fix: { fixed: [1], notFixed: [], checks: [] } }, 'FINDINGS'],
-  'fixer fixed nothing': [{ checks: ['npm test'] }, { 'review:tests': { findings: [F('a')] }, verify: confirm, fix: { fixed: [], notFixed: [], checks: [{ command: 'npm test', passed: true }] } }, 'FINDINGS'],
-  'fixer fixed one of two': [{}, { ...pair, verify: confirm, fix: { fixed: [1], notFixed: [], checks: [{ command: 't', passed: true }] } }, 'FINDINGS'],
-  'fix agent returned nothing': [{}, { 'review:tests': { findings: [F('a')] }, verify: confirm, fix: null }, 'FINDINGS'],
+  'merge dropped an index, each verified alone': [{}, { 'review:correctness': { findings: [F('a'), F('b')] }, merge: { groups: [{ members: [0], representative: 0, rootCause: 'r' }] }, verify: (l) => (l === 'verify:2' ? confirm() : { refuted: true, reason: '' }), fix: fixOne(false) }, 'CLEAN'],
+  'confirmed and fixed, check passed': [{ checks: ['npm test'] }, { ...oneConfirmed, fix: fixOne(false) }, 'CLEAN'],
+  'a requested check is missing': [{ checks: ['npm test', 'ruff check'] }, { ...oneConfirmed, fix: fixOne(false) }, 'FINDINGS'],
+  'no checks ran after a fix': [{}, { ...oneConfirmed, fix: fixOne(false, []) }, 'FINDINGS'],
+  'fixer fixed nothing': [{ checks: ['npm test'] }, { ...oneConfirmed, fix: { fixed: [], notFixed: [], checks: [{ command: 'npm test', passed: true }] } }, 'FINDINGS'],
+  'fixer fixed one of two': [{}, { ...pair, verify: confirm, fix: { fixed: [{ finding: 1, newMechanism: false }], notFixed: [], checks: [{ command: 't', passed: true }] } }, 'FINDINGS'],
+  'fix agent returned nothing': [{}, { ...oneConfirmed, fix: null }, 'FINDINGS'],
+  'line-level fix: no confirm pass': [{}, { ...oneConfirmed, fix: fixOne(false) }, 'CLEAN', null, false],
+  'new mechanism: confirm pass clean': [{}, { ...oneConfirmed, fix: fixOne(true), confirmFix: passed }, 'CLEAN', null, true],
+  'new mechanism: confirm pass found a defect': [{}, { ...oneConfirmed, fix: fixOne(true), confirmFix: { resolved: true, newDefects: ['the new guard lets an empty path through'] } }, 'FINDINGS', null, true],
+  'new mechanism: the finding is not resolved': [{}, { ...oneConfirmed, fix: fixOne(true), confirmFix: { resolved: false, newDefects: [] } }, 'FINDINGS', null, true],
+  'new mechanism: the confirm agent returned nothing': [{}, { ...oneConfirmed, fix: fixOne(true), confirmFix: null }, 'FINDINGS', null, true],
+  'no mechanism answer counts as a new mechanism': [{}, { ...oneConfirmed, fix: fixOne(undefined), confirmFix: passed }, 'CLEAN', null, true],
+  'no mechanism answer, no confirm pass': [{}, { ...oneConfirmed, fix: fixOne(undefined), confirmFix: null }, 'FINDINGS', null, true],
+  'a lens failed, a line-level fix passed its checks': [{}, { 'review:rules': null, ...oneConfirmed, fix: fixOne(false) }, 'FINDINGS'],
+  'a lens failed, a mechanism fix was confirmed': [{}, { 'review:rules': null, ...oneConfirmed, fix: fixOne(true), confirmFix: passed }, 'FINDINGS', null, true],
 }
 
 let failures = 0
-for (const [name, [args, scenario, want, wantReviewers]] of Object.entries(cases)) {
+for (const [name, [args, scenario, want, wantReviewers, wantConfirmPass]] of Object.entries(cases)) {
   const reviewers = []
+  let confirmPasses = 0
   const agent = stub(scenario)
   const result = await run(args, (prompt, opts) => {
     if (opts.label.startsWith('review:')) reviewers.push(opts.label)
+    if (opts.label === 'confirm-fix') confirmPasses++
     return agent(prompt, opts)
   })
-  const ok = result.verdict === want && (!wantReviewers || String(reviewers) === String(wantReviewers))
+  const confirmOk = wantConfirmPass === undefined || confirmPasses > 0 === wantConfirmPass
+  const ok = result.verdict === want && (!wantReviewers || String(reviewers) === String(wantReviewers)) && confirmOk
   if (!ok) failures++
-  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}: ${result.verdict} (want ${want})${wantReviewers ? `, reviewers ${reviewers}` : ''}`)
+  const confirmNote = wantConfirmPass === undefined ? '' : `, confirm passes ${confirmPasses} (want ${wantConfirmPass ? 'one' : 'none'})`
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}: ${result.verdict} (want ${want})${wantReviewers ? `, reviewers ${reviewers}` : ''}${confirmNote}`)
 }
+
+// The checklist's rules reach the correctness and tests reviewers as questions; the rules lens reads the checklist itself.
+const prompts = {}
+const capture = async (_prompt0, opts) => { prompts[opts.label] = _prompt0; return { changedFiles: ['a.py'], findings: [] } }
+const question = 'Does every retried write carry a replay key?'
+await run({ questions: [question, 'Does a forced-interleaving test cover each race?'] }, capture)
+for (const [label, want] of [['review:correctness', true], ['review:tests', true], ['review:rules', false]]) {
+  const ok = prompts[label].includes(`1. ${question}`) === want && prompts[label].includes('2. Does a forced-interleaving test') === want
+  if (!ok) failures++
+  console.log(`${ok ? 'ok  ' : 'FAIL'} checklist questions in ${label}: ${want ? 'present' : 'absent'}`)
+}
+await run({ size: 'small', questions: [question] }, capture)
+const smallHasQuestions = prompts['review:all'].includes(`1. ${question}`)
+if (!smallHasQuestions) failures++
+console.log(`${smallHasQuestions ? 'ok  ' : 'FAIL'} checklist questions in review:all (small work)`)
+for (const key of Object.keys(prompts)) delete prompts[key]
+await run({}, capture)
+const bare = !Object.values(prompts).some((p) => p.includes('Answer each of these questions'))
+if (!bare) failures++
+console.log(`${bare ? 'ok  ' : 'FAIL'} no checklist: no questions section`)
 process.exit(failures ? 1 : 0)

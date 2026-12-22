@@ -11,7 +11,8 @@ Every run, at every size:
 
 1. Read the repository's build file first: the file its AGENTS.md (or CLAUDE.md) names for building, often `docs/agents/build.md`. Its branch base, checks, approval rules and stops override this skill's defaults. If there is none (including when the task is to write the first one), use AGENTS.md in its place everywhere this skill says build file, and say so in the report. [What a build file holds](references/build-file.md).
 2. Claim a check passes only from a run in this turn after your last edit, and read its exit status. Do not pipe test output through `tail` or `head` without `set -o pipefail`.
-3. End every report with what the owner must do next, as a numbered list, or "Nothing needed from you".
+3. Load the skills the brief names for a stage before that stage's first edit. A checklist the brief says to run last runs before Publish, and Verify confirms it ran.
+4. End every report with what the owner must do next, as a numbered list, or "Nothing needed from you".
 
 ## Size the task
 
@@ -47,7 +48,7 @@ Exit: root cause with file:line evidence, a yes or no on each prerequisite, and 
 
 ## 2. Decide
 
-Look for what already exists before proposing new code. Compare at most three options with a recommendation, naming the cost of each and any recorded decision it touches. Check the budgets the change will hit (file length caps, ratchets, bundle sizes) before choosing; they can decide the design. When the scope itself is unsettled, use j-scope. A brief that authorises the build covers the build only; anything it leaves open that hits a stop goes to the owner as a question.
+Look for what already exists before proposing new code. Compare at most three options with a recommendation, naming the cost of each and any recorded decision it touches. Check the budgets the change will hit (file length caps, ratchets, bundle sizes) before choosing; they can decide the design. An option that drops a working part names what the rest loses, from the records of runs that used it. When the scope itself is unsettled, use j-scope. A brief that authorises the build covers the build only; anything it leaves open that hits a stop goes to the owner as a question.
 
 Exit: the owner's go-ahead for small and standard work is the brief itself unless a stop applies; risky work needs it explicitly.
 
@@ -55,25 +56,25 @@ Exit: the owner's go-ahead for small and standard work is the brief itself unles
 
 Branch from the base the build file names; never commit to it. Make the smallest change that reaches the goal, with tests that use stand-ins only where the real thing is unavailable.
 
+Before you move, rename, remove or reshape a path, field or call, search for everything that names it or relies on it: decision records and agent docs, test fakes and eval harnesses, and, for a working part you propose to drop, the run records that show what it gives the other parts. A decision record that names the path means the location is decided: keep it, or stop for the owner and amend the record in the same change. Update every hit that states the present in the same change, and leave history alone.
+
+When the brief names an implementation model for subagents, hand it each slice whose design is settled, that a command can check, and that is more than a quick edit. Write the rest yourself: decisions, integration, short edits, and work iterated with the owner. Give the subagent the files, the change, its limits and the check, and have it report every change, failure, assumption and untested part. One writer per checkout. Read the diff and rerun the check yourself; if one correction fails, finish the slice yourself.
+
 Exit: it compiles, lints, and its own tests pass.
 
 ## 4. Review
 
-Three lenses: correctness, the repo's rules, tests. Small work gets one fresh reviewer covering all three; Standard and Risky work get one reviewer per lens. Each is told only the diff, the brief and the build file's path, never your conclusions. Findings are merged by root cause, then each is refuted independently; only confirmed ones are fixed; the result ends with a verdict, CLEAN or FINDINGS. Each reviewer runs j-review in assess mode; each refutation is j-review in confirm mode. For Small or docs-only work you may check the findings yourself instead of with separate refuters; say so in the report. [How](references/review.md).
+Three lenses: correctness, the repo's rules, tests. Small work gets one fresh reviewer covering all three; Standard and Risky work get one reviewer per lens. Each is told only the diff, the brief and the build file's path, never your conclusions; the correctness and tests reviewers also get the repository review checklist's checkable rules as questions. Findings are merged by root cause, then each is refuted independently; only confirmed ones are fixed; a fix that added or replaced a mechanism gets a fresh confirm pass on the fix itself; the result ends with a verdict, CLEAN or FINDINGS. Each reviewer runs j-review in assess mode; each refutation and each confirm pass is j-review in confirm mode. For Small or docs-only work you may check the findings yourself instead of with separate refuters; say so in the report. [How](references/review.md).
 
-Exit: `VERDICT: CLEAN`, meaning every lens ran, every finding was refuted or fixed, and the checks passed after the fixes.
+Exit: `VERDICT: CLEAN`, meaning every lens ran, every finding was refuted or fixed, every fix that added or replaced a mechanism was confirmed, and the checks passed after the fixes.
 
 ## 5. Verify
 
-Run, before pushing, exactly the checks the build file says the push hook and CI run, scoped to the files you changed. Then check each done-criterion on the entry point users actually run (the repo's verify skill if it has one; pstack's [create-verification-skill](https://github.com/cursor/plugins/blob/6b0300214a09fd6029cfb7077043125758cd1fd2/pstack/skills/create-verification-skill/SKILL.md) makes one), not only tests, and give each a verdict: VERIFIED, NOT VERIFIED, or INCONCLUSIVE when it cannot run here (GPU, credentials). Follow the build file's rules for where heavy work runs. If a hook or check fails for a reason outside the change (a broken local tool), stop and report it; never bypass the hook.
+Run, before pushing, exactly the checks the build file says the push hook and CI run, scoped to the files you changed. When the push gate skips an app's end-to-end or browser specs and the change touches that app, run that app's specs where the build file allows, and name in the report the specs the gate skips and any you could not run. Then check each done-criterion on the entry point users actually run (the repo's verify skill if it has one; pstack's [create-verification-skill](https://github.com/cursor/plugins/blob/6b0300214a09fd6029cfb7077043125758cd1fd2/pstack/skills/create-verification-skill/SKILL.md) makes one), not only tests, and give each a verdict: VERIFIED, NOT VERIFIED, or INCONCLUSIVE when it cannot run here (GPU, credentials). Follow the build file's rules for where heavy work runs. If a hook or check fails for a reason outside the change (a broken local tool), stop and report it; never bypass the hook.
 
-Return inspectable proof of the exact change:
+A probe uses the same kind of resource, event and permissions the production path will use, even when the endpoint is shared. A failed verification belongs to the change until a probe that measures the failing step shows otherwise; until then its cause is unknown, in reports too.
 
-- **UI:** run the changed app locally or in an authorized preview/test environment. Capture screenshots for static visual changes and a short screen recording for interactions, showing the starting state, user action and result. For a form-to-toast change, submit through the form and capture the toast; check the response or saved state too, since a toast alone does not prove the operation succeeded.
-- **HTML deliverable:** open and exercise the actual HTML, then return it with the observed result. A recreated mockup or explanatory HTML page is not proof that another app works.
-- **Nonvisual change:** return the executed command or request, its output and the check against the expected result. Use the artifact appropriate to the change rather than inventing a UI.
-
-Inspect the captured proof before handing it over. Record its tested revision, environment and steps, keep it after cleanup, and label any mocked boundary. If recording is unavailable, disclose that gap and provide ordered screenshots with the executed steps; mark any behaviour you could not observe INCONCLUSIVE.
+Return inspectable proof of the exact change, in the form [its kind needs](references/proof.md), and publish it as section 7 requires.
 
 Exit: each done-criterion has a verdict and inspectable evidence, or an explicit evidence gap.
 
@@ -85,4 +86,6 @@ Use j-deliver: commit and push with hooks on (never skip them), open a draft PR 
 
 Lead with the answer. For Small work, at most five lines: the answer, what changed, which check ran at which commit and its result, then the next actions. Otherwise: root cause, what changed, what ran where and its result, PR link and head commit, check state, each done-criterion's verdict and its evidence, and the owner's next actions as a numbered list, or "Nothing needed from you".
 
-At every size, show the proof using the host's supported artifact viewer and include links to the HTML, screenshots, recording or command evidence. The Small prose limit does not remove this deliverable. A filename without an accessible artifact is not a handoff.
+Before claiming completion, check that every review the brief or the build file requires has run on the revision being shipped or installed, by an agent that did not write the change. Otherwise run it, or report the work incomplete and name the missing review.
+
+At every size, including Small work with no code change, publish the proof (the commands and their output, the HTML, screenshots or recording) as a page in the host's artifact viewer, and link that page from the report as a Markdown link that opens, not a bare address or a file name. The Small prose limit does not remove this deliverable. The one exception is a host with no artifact viewer, which the report states.
