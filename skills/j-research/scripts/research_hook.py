@@ -40,7 +40,7 @@ TIMEOUT = 3.0  # seconds; a slow call adds nothing rather than holding up the pr
 YES, NO = 0.70, 0.30
 # Hosts deliver some messages through UserPromptSubmit that the user did not type: T3 delegated-task
 # results and background notices. A research-shaped result would otherwise trigger a pointless reminder.
-NOT_USER = ("Delegated task ", "<task-notification", "[SYSTEM NOTIFICATION", "<system-reminder>")
+NOT_USER = ("Delegated task ", "<task-notification", "[SYSTEM NOTIFICATION", "<system-reminder>", "Update on pull request ")
 REMINDER = (
     "This request depends on current outside facts or on how to build, set up or choose something. "
     "Use the j-research skill before answering: check the vault, then current sources, and cite them."

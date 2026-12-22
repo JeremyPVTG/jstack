@@ -5,6 +5,7 @@ from pathlib import Path
 import importlib.util
 import io
 import json
+import subprocess
 import tempfile
 import unittest
 from unittest import mock
@@ -47,6 +48,7 @@ class FakeGitHub:
         self.issues = {}
         self.prs = []  # heads of open pull requests
         self.closed_prs = {}  # head -> 'MERGED' or 'CLOSED'
+        self.numbered_prs = {}  # number -> state
         self.label_set = {'retro-finding', 'needs-triage', 'ready-for-agent', 'ready-for-human', 'wontfix'}
 
     def add(self, number, labels=FILED, skill='j-build', state='OPEN', reason=None):
@@ -89,6 +91,9 @@ class FakeGitHub:
 
     def pr_state(self, head):
         return 'OPEN' if head in self.prs else self.closed_prs.get(head)
+
+    def pr_state_by_number(self, number):
+        return self.numbered_prs[number]
 
     def label_names(self):
         return set(self.label_set)
@@ -458,6 +463,90 @@ class PickTest(LoopTest):
         plan = self.runner.next()
         self.assertEqual(plan['finding'], 21)
         self.assertIn('open loop draft PR', plan['refused'])
+
+
+class HoldTest(LoopTest):
+    def test_an_owner_hold_stops_every_step_until_it_is_released(self):
+        self.ready_and_frozen(21)
+        self.github.add(22)
+        self.assertIsNone(self.runner.hold(21, 'The harness fix is in review.')['refused'])
+        self.assertIn('The harness fix is in review.', self.runner.next(21)['refused'])
+        self.assertEqual(self.runner.next()['finding'], 22)
+        self.gate.queue('reproduced', 3.06, 6)
+        self.assertIn('on hold', self.runner.reproduce(21, self.manifest())['refused'])
+        self.assertEqual(self.gate.manifests, [])
+        self.assertIsNone(self.runner.release(21)['refused'])
+        self.assertEqual(self.runner.next(21)['step'], 'reproduce')
+
+    def test_a_manual_claim_keeps_only_the_daily_run_away(self):
+        self.ready_and_frozen(21)
+        self.runner.hold(21, 'Working it by hand.', manual=True)
+        self.assertIn('manual run', self.runner.next()['refused'])
+        self.assertEqual((self.runner.next(21)['step'], self.runner.next(21)['refused']), ('reproduce', None))
+        self.gate.queue('reproduced', 3.06, 6)
+        self.assertEqual(self.runner.reproduce(21, self.manifest())['outcome'], 'reproduced')
+
+    def test_a_hold_needs_a_reason_and_is_not_stacked_and_release_needs_a_hold(self):
+        self.github.add(21)
+        self.assertIn('reason', self.runner.hold(21, ' ')['refused'])
+        self.assertIn('not held', self.runner.release(21)['refused'])
+        self.runner.hold(21, 'first')
+        self.assertIn('already held: first', self.runner.hold(21, 'second')['refused'])
+        self.assertEqual(len(self.runner.ledger_entries(21)), 1)
+
+
+class OutsideCandidateTest(LoopTest):
+    def test_settle_follows_the_recorded_pull_request(self):
+        self.reproduced()
+        self.github.numbered_prs[118] = 'OPEN'
+        self.assertIsNone(self.runner.implement(21, pr=118)['refused'])
+        self.assertIn('#118', self.github.issues[21]['comments'][-1])
+        self.gate.queue('accepted', 45.9, 90)
+        self.runner.gate(21, self.manifest(mode='gate', attempt=1))
+        self.assertIn('#118', self.runner.settle(21)['refused'])
+        self.github.numbered_prs[118] = 'MERGED'
+        self.assertEqual(self.runner.next(21)['step'], 'settle')
+        self.assertEqual(self.runner.settle(21)['to'], 'Done')
+        self.assertIn('#118', self.github.issues[21]['comments'][-1])
+
+    def test_a_closed_pull_request_cannot_be_the_candidate(self):
+        self.reproduced()
+        self.github.numbered_prs[118] = 'MERGED'
+        self.assertIn('not open', self.runner.implement(21, pr=118)['refused'])
+        self.assertEqual(self.runner.next(21)['attempt'], 0)
+
+
+class UnrecordedRunTest(LoopTest):
+    def test_a_run_directory_is_counted_once(self):
+        self.ready_and_frozen(21)
+        run = self.dir / 'runs' / 'held'
+        run.mkdir(parents=True)
+        self.assertIsNone(self.runner.spend(21, 2.54, 'eval-unrecorded', run_dir=run)['refused'])
+        self.assertIn('already in the ledger', self.runner.spend(21, 2.54, 'eval-unrecorded', run_dir=run)['refused'])
+        manifest = run / 'manifest.json'
+        manifest.write_text(self.manifest().read_text())
+        self.assertIn('count twice', self.runner.reproduce(21, manifest)['refused'])
+        self.assertEqual(self.runner.next(21)['finding_spent_usd'], 2.54)
+
+    def test_a_recorded_run_cannot_be_spent_again(self):
+        self.reproduced()
+        self.assertIn('already in the ledger', self.runner.spend(21, 3.06, 'eval-unrecorded', run_dir=self.dir)['refused'])
+
+
+class MainCheckoutTest(unittest.TestCase):
+    def test_a_worktree_resolves_to_the_main_checkout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            main = Path(tmp).resolve() / 'main'
+            git = ['git', '-c', 'user.name=t', '-c', 'user.email=t@example.com']
+            subprocess.run([*git, 'init', '-q', str(main)], check=True)
+            subprocess.run([*git, '-C', str(main), 'commit', '-q', '--allow-empty', '-m', 'start'], check=True)
+            subprocess.run([*git, '-C', str(main), 'worktree', 'add', '-q', str(main.parent / 'tree')], check=True)
+            self.assertEqual(rl.main_checkout(main.parent / 'tree'), main)
+            self.assertEqual(rl.main_checkout(main), main)
+
+    def test_outside_a_repository_it_is_the_folder_itself(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(rl.main_checkout(tmp), Path(tmp))
 
 
 class FilingTest(LoopTest):

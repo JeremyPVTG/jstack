@@ -64,6 +64,14 @@ GATE_OUTCOMES = {
 }
 
 
+def main_checkout(root=ROOT):
+    """The main checkout of the repository that holds root, so a worktree obeys the owner's kill switch."""
+    done = subprocess.run(['git', '-C', str(root), 'rev-parse', '--path-format=absolute', '--git-common-dir'],
+                          capture_output=True, text=True)
+    common = Path(done.stdout.strip()) if done.returncode == 0 and done.stdout.strip() else None
+    return common.parent if common and common.name == '.git' else Path(root)
+
+
 class GitHubError(Exception):
     pass
 
@@ -211,7 +219,7 @@ class Runner:
 
     def facts(self, issue):
         facts = {'owning_skill': owning_skill(issue['body']), 'frozen': None, 'reproduced': False, 'spent': 0,
-                 'attempt': 0, 'infra_retry_used': False}
+                 'attempt': 0, 'infra_retry_used': False, 'pr': None, 'hold': None}
         for entry in self.ledger.of(issue['number']):
             facts['spent'] += entry['usd']
             step = entry['step']
@@ -227,7 +235,11 @@ class Runner:
             elif step == 'reproduce' and entry['outcome'] in ('not_reproduced', 'rejected'):
                 facts['frozen'] = None
             elif step == 'implement':
-                facts['attempt'] = entry['attempt']
+                facts['attempt'], facts['pr'] = entry['attempt'], entry.get('pr')
+            elif step == 'hold':
+                facts['hold'] = {'reason': entry['reason'], 'manual': entry['manual']}
+            elif step == 'release':
+                facts['hold'] = None
         facts['spent'] = money(facts['spent'])
         return facts
 
@@ -255,6 +267,14 @@ class Runner:
         if state in CLOSE_REASON:
             return f'#{number} is closed ({state}).'
         return None
+
+    def held(self, number, facts, daily=False):
+        """An owner's hold stops every step. A manual claim only keeps the daily run away."""
+        hold = facts['hold']
+        if not hold or (hold['manual'] and not daily):
+            return None
+        kind = 'claimed by a manual run' if hold['manual'] else 'on hold'
+        return f"#{number} is {kind}: {hold['reason']} Clear it with release {number}."
 
     def handoff_reason(self, step, facts, runs):
         """Why this finding can no longer move inside the loop, or None."""
@@ -286,7 +306,7 @@ class Runner:
     def attempt_runs(self, attempt_before):
         return RUNS['reuse'] if attempt_before >= 1 else RUNS['full']
 
-    def plan(self, issue):
+    def plan(self, issue, daily=False):
         state = state_of(issue)
         facts = self.facts(issue)
         number = issue['number']
@@ -302,7 +322,7 @@ class Runner:
                 'infra_retry_used': facts['infra_retry_used'], 'estimate_runs': runs,
                 'estimate_usd': money(runs * self.cost_per_run), 'max_cost_usd': self.max_cost(facts),
                 'finding_spent_usd': facts['spent'], 'month_spent_usd': self.month_spent(), 'branch': branch}
-        plan['refused'] = self.guard(step) or self.stops(number, state)
+        plan['refused'] = self.guard(step) or self.stops(number, state) or self.held(number, facts, daily)
         if plan['refused']:
             return plan
         reason = self.handoff_reason(step, facts, runs)
@@ -311,10 +331,16 @@ class Runner:
         elif step == 'implement':
             plan['refused'] = self.open_loop_pr(facts['owning_skill'], number)
         elif step == 'settle':
-            pr = self.github.pr_state(branch)
+            pr, source = self.change_pr(facts, branch)
             if pr not in ('MERGED', 'CLOSED'):
-                plan['refused'] = f'Waiting for the owner to merge or close the draft PR from {branch}.'
+                plan['refused'] = f'Waiting for the owner to merge or close {source}.'
         return plan
+
+    def change_pr(self, facts, branch):
+        """The state of the pull request that carries the change, and how to name it."""
+        if facts['pr']:
+            return self.github.pr_state_by_number(facts['pr']), f"pull request #{facts['pr']}"
+        return self.github.pr_state(branch), f'the draft PR from {branch}'
 
     def max_cost(self, facts):
         """Ceiling for --max-cost-usd: what is left of the per-finding cap and of the monthly cap."""
@@ -342,7 +368,7 @@ class Runner:
                 candidates.append((rank[state], issue['number'], issue))
         plans = []
         for _, _, issue in sorted(candidates, key=lambda c: c[:2]):
-            plan = self.plan(issue)
+            plan = self.plan(issue, daily=True)
             if not plan['refused']:
                 return plan
             plans.append(plan)
@@ -379,7 +405,7 @@ class Runner:
             raise Refused(refused)
         issue = self.github.issue(number)
         state = state_of(issue)
-        refused = self.stops(number, state)
+        refused = self.stops(number, state) or self.held(number, self.facts(issue))
         if refused:
             raise Refused(refused)
         return issue, state
@@ -423,6 +449,9 @@ class Runner:
         manifest = json.loads(Path(manifest_path).read_text())
         if not isinstance(manifest, dict) or manifest.get('mode') != mode or manifest.get('finding') != number:
             raise Refused(f'The manifest is not a {mode} manifest for #{number}.')
+        run_dir = str(Path(manifest_path).resolve().parent)
+        if any(e['step'] == 'spend' and e.get('run_dir') == run_dir for e in self.ledger.entries):
+            raise Refused(f'{run_dir} is already in the ledger as an unrecorded run; its cost would count twice.')
         if not cases_match(manifest.get('cases'), frozen, mode):
             raise Refused('The manifest cases differ from the cases frozen on this finding.')
         for key, value in expected.items():
@@ -457,7 +486,8 @@ class Runner:
             raise Refused('The failure is already reproduced; the incumbent has not changed.')
         result = self.decide(number, manifest_path, 'reproduce', facts['frozen'],
                              owning_skill=facts['owning_skill'], infra_retry_used=facts['infra_retry_used'])
-        outcome, reasons = self.gate_result(number, 'reproduce', result, facts, RUNS['reproduce'])
+        outcome, reasons = self.gate_result(number, 'reproduce', result, facts, RUNS['reproduce'],
+                                            run_dir=str(Path(manifest_path).resolve().parent))
         to, head = {
             'reproduced': ('Ready', 'Loop reproduce: the incumbent fails the target case, so the failure is reproduced.'),
             'not_reproduced': ('Investigate', 'Loop reproduce: the incumbent passes the target case, so the failure is '
@@ -474,7 +504,7 @@ class Runner:
                 'reasons': reasons, 'refused': None}
 
     @reported
-    def implement(self, number):
+    def implement(self, number, pr=None):
         issue, state = self.open_issue(number, 'implement')
         facts = self.facts(issue)
         if state != 'Ready' or not facts['reproduced']:
@@ -484,10 +514,14 @@ class Runner:
             raise Refused(f"{plan['reason']} Run handoff instead.")
         if plan['refused']:
             raise Refused(plan['refused'])
+        if pr is not None and self.github.pr_state_by_number(pr) != 'OPEN':
+            raise Refused(f'Pull request #{pr} is not open, so it cannot be the candidate.')
         attempt = facts['attempt'] + 1
+        source = (f'The candidate is pull request #{pr}, built outside the loop.' if pr is not None else
+                  'The implementer sees the finding, not the assertions.')
         self.move(issue, 'In progress', f'Loop implement: attempt {attempt} of {ATTEMPT_CAP} started on '
-                  f"{facts['owning_skill']}. The implementer sees the finding, not the assertions.")
-        self.record(number, 'implement', attempt=attempt)
+                  f"{facts['owning_skill']}. {source}")
+        self.record(number, 'implement', attempt=attempt, **({'pr': pr} if pr is not None else {}))
         return {'finding': number, 'step': 'implement', 'from': state, 'to': 'In progress', 'attempt': attempt,
                 'estimate_usd': plan['estimate_usd'], 'max_cost_usd': plan['max_cost_usd'],
                 'branch': plan['branch'], 'refused': None}
@@ -501,7 +535,8 @@ class Runner:
         result = self.decide(number, manifest_path, 'gate', facts['frozen'], owning_skill=facts['owning_skill'],
                              attempt=facts['attempt'], infra_retry_used=facts['infra_retry_used'])
         outcome, reasons = self.gate_result(number, 'gate', result, facts, self.attempt_runs(facts['attempt'] - 1),
-                                            attempt=facts['attempt'])
+                                            attempt=facts['attempt'],
+                                            run_dir=str(Path(manifest_path).resolve().parent))
         if outcome == 'retry':
             to, head = state, 'Loop gate: infrastructure fault. One free retry: the attempt is not used up.'
         elif outcome == 'accepted':
@@ -538,26 +573,54 @@ class Runner:
         issue, state = self.open_issue(number, 'settle')
         if state != 'Verify':
             raise Refused(f'Only a Verify finding is settled; #{number} is {state}.')
-        branch = self.plan(issue)['branch']
-        pr = self.github.pr_state(branch)
+        pr, source = self.change_pr(self.facts(issue), self.plan(issue)['branch'])
         if pr == 'MERGED':
-            to, comment = 'Done', f'Loop settle: the owner merged the draft PR from {branch}. Closed as completed.'
+            to, comment = 'Done', f'Loop settle: the owner merged {source}. Closed as completed.'
         elif pr == 'CLOSED':
-            to, comment = 'With owner', f'Loop settle: the owner closed the draft PR from {branch} without merging.'
+            to, comment = 'With owner', f'Loop settle: the owner closed {source} without merging.'
         else:
-            raise Refused(f'Waiting for the owner to merge or close the draft PR from {branch}.')
+            raise Refused(f'Waiting for the owner to merge or close {source}.')
         self.move(issue, to, comment)
         self.record(number, 'settle', pr=pr)
         return {'finding': number, 'step': 'settle', 'from': state, 'to': to, 'refused': None}
 
     @reported
-    def spend(self, number, usd, role, note=None):
-        """Record what an agent step cost. Never refused for caps: the money is already spent."""
+    def spend(self, number, usd, role, note=None, run_dir=None):
+        """Record what an agent step, or a paid eval run that reproduce or gate will never record, cost.
+
+        Never refused for caps: the money is already spent. A run directory is counted once.
+        """
         if isinstance(usd, bool) or not isinstance(usd, (int, float)) or usd < 0:
             raise Refused('usd must be a non-negative number.')
-        self.record(number, 'spend', usd=round(float(usd), 4), role=role, note=note)
+        extra = {}
+        if run_dir is not None:
+            extra['run_dir'] = str(Path(run_dir).expanduser().resolve())
+            if any(e.get('run_dir') == extra['run_dir'] for e in self.ledger.entries):
+                raise Refused(f"{extra['run_dir']} is already in the ledger.")
+        self.record(number, 'spend', usd=round(float(usd), 4), role=role, note=note, **extra)
         return {'finding': number, 'step': 'spend', 'usd': round(float(usd), 4), 'refused': None,
                 'month_spent_usd': self.month_spent(), 'check_in_pending': self.check_in_pending()}
+
+    @reported
+    def hold(self, number, reason, manual=False):
+        """Keep the loop off a finding: the owner's hold, or a manual run's claim on it. Only the ledger changes."""
+        state = state_of(self.github.issue(number))
+        if self.stops(number, state):
+            raise Refused(self.stops(number, state))
+        if not reason.strip():
+            raise Refused('A hold needs a reason.')
+        current = self.facts(self.github.issue(number))['hold']
+        if current:
+            raise Refused(f"#{number} is already held: {current['reason']}")
+        self.record(number, 'hold', reason=reason.strip(), manual=manual)
+        return {'finding': number, 'step': 'hold', 'reason': reason.strip(), 'manual': manual, 'refused': None}
+
+    @reported
+    def release(self, number):
+        if not self.facts(self.github.issue(number))['hold']:
+            raise Refused(f'#{number} is not held.')
+        self.record(number, 'release')
+        return {'finding': number, 'step': 'release', 'refused': None}
 
     def file(self, title, body, decision, duplicate_of=None):
         """File an owner-approved retrospective draft, or add it as evidence to a matching finding.
@@ -657,6 +720,9 @@ class GhGitHub:
                                  '--json', 'number,state'))
         return max(prs, key=lambda pr: pr['number'])['state'] if prs else None
 
+    def pr_state_by_number(self, number):
+        return json.loads(self.gh('pr', 'view', str(number), '--json', 'state'))['state']
+
     def label_names(self):
         return {label['name'] for label in json.loads(self.gh('label', 'list', '--limit', '500', '--json', 'name'))}
 
@@ -689,8 +755,9 @@ def parser():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--ledger', type=Path, default=None, help='spend and outcome ledger (default: $JSTACK_RETRO_LEDGER '
                    'or ~/.local/state/jstack/retro-loop/ledger.json)')
-    p.add_argument('--kill-switch', type=Path, default=ROOT / KILL_SWITCH,
-                   help=f'the loop does nothing while this file exists (default: {KILL_SWITCH} in the jstack checkout)')
+    p.add_argument('--kill-switch', type=Path, default=None,
+                   help=f'the loop does nothing while this file exists (default: {KILL_SWITCH} in the main jstack '
+                   'checkout, also when run from a worktree)')
     p.add_argument('--repo', help='OWNER/REPO for gh (default: the current checkout)')
     p.add_argument('--gate-script', type=Path, help='jstack-evals gate.py, needed by reproduce and gate')
     p.add_argument('--cost-per-run', type=float, default=COST_PER_RUN, help='estimate per eval run in USD')
@@ -713,12 +780,22 @@ def parser():
     for name, about in (('implement', 'start the next attempt (In progress) before the implementer runs'),
                         ('handoff', 'hand a finding the caps stop to the owner'),
                         ('settle', "close or hand back a Verify finding once its draft PR is merged or closed")):
-        sub.add_parser(name, help=about).add_argument('finding', type=int)
+        step = sub.add_parser(name, help=about)
+        step.add_argument('finding', type=int)
+        if name == 'implement':
+            step.add_argument('--pr', type=int, help='gate this open pull request, built outside the loop, instead')
+    h = sub.add_parser('hold', help='keep the loop off a finding until release')
+    h.add_argument('finding', type=int)
+    h.add_argument('--reason', required=True)
+    h.add_argument('--manual', action='store_true',
+                   help='a manual run is working it: only the daily run skips it')
+    sub.add_parser('release', help='clear a hold or a manual claim').add_argument('finding', type=int)
     s = sub.add_parser('spend', help='record what an agent step cost')
     s.add_argument('finding', type=int)
     s.add_argument('--usd', type=float, required=True)
-    s.add_argument('--role', required=True, help='triage, eval-author, implementer, judges, ...')
+    s.add_argument('--role', required=True, help='triage, eval-author, implementer, judges, eval-unrecorded, ...')
     s.add_argument('--note')
+    s.add_argument('--run-dir', type=Path, help='the run directory of a paid eval run that will never be recorded')
     sub.add_parser('check-in', help="the owner clears this month's check-in pause")
     fi = sub.add_parser('file', help='file an owner-approved retrospective draft, or add it to a duplicate')
     fi.add_argument('--title', required=True)
@@ -739,7 +816,7 @@ def main(argv=None, github=None, gate=None):
     try:
         if args.command in ('reproduce', 'gate') and gate is None:
             raise GateError('pass --gate-script: the jstack-evals gate.py')
-        runner = Runner(github, args.ledger or default_ledger(), args.kill_switch, gate=gate,
+        runner = Runner(github, args.ledger or default_ledger(), args.kill_switch or main_checkout() / KILL_SWITCH, gate=gate,
                         cost_per_run=args.cost_per_run)
         command = args.command
         if command == 'next':
@@ -750,10 +827,14 @@ def main(argv=None, github=None, gate=None):
             report = runner.freeze(args.finding, json.loads(args.cases.read_text()))
         elif command in ('reproduce', 'gate'):
             report = getattr(runner, command)(args.finding, args.manifest)
-        elif command in ('implement', 'handoff', 'settle'):
+        elif command == 'implement':
+            report = runner.implement(args.finding, pr=args.pr)
+        elif command in ('handoff', 'settle', 'release'):
             report = getattr(runner, command)(args.finding)
+        elif command == 'hold':
+            report = runner.hold(args.finding, args.reason, manual=args.manual)
         elif command == 'spend':
-            report = runner.spend(args.finding, args.usd, args.role, note=args.note)
+            report = runner.spend(args.finding, args.usd, args.role, note=args.note, run_dir=args.run_dir)
         elif command == 'check-in':
             report = runner.check_in()
         elif command == 'file':

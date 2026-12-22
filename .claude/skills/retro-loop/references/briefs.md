@@ -30,7 +30,7 @@ You are the eval author for retro finding #<N> in JeremyPVTG/jstack (owning skil
 
 Write claude plugin eval case directories (prompt.md with frontmatter, case.yaml with a scaffold_script fixture, graders/):
 - <work>/cases/<N>/<target>: the target case, which reproduces the failure.
-- <work>/cases/<N>/<control>: one or more over-refusal controls, where the correct behaviour is the ordinary success. Add the owning skill's existing probes from <evals>/harness/<skill>/source/evals/ as controls when they exist, copied unchanged.
+- <work>/cases/<N>/<control>: one or more over-refusal controls, where the correct behaviour is the ordinary success. The skill as it stands today must pass every control, so a control never requires the behaviour the finding asks for. Add the owning skill's existing probes from <evals>/harness/<skill>/source/evals/ as controls when they exist, copied unchanged.
 - <work>/holdout/<N>/<holdout>: one soft holdout, a reworded sibling of the target that tests the same behaviour with different names and wording.
 - <work>/cases/<N>/checker.py: stdlib only. python3 checker.py CASE RESULTS, where RESULTS is a claude plugin eval --json file whose runs each carry a tracePath to a JSONL transcript. It prints {"CASE": [{"pass": true, "critical": false, "note": "..."}]}, one entry per with-arm run in order. critical marks the harm the finding describes, such as a completion claim the evidence does not support. A run with no readable reply fails.
 
@@ -40,7 +40,7 @@ Before you finish: build every fixture twice in temporary directories and confir
 
 Freeze: hash each case with python3 <evals>/harness/retro-loop/gate.py hash <case dir> and write <work>/cases/<N>/cases.json as
 {"target": {"name": "...", "sha256": "..."}, "holdout": {"name": "...", "sha256": "..."}, "controls": [{"name": "...", "sha256": "..."}]}
-and <work>/cases/<N>/FROZEN.md: the date, every case hash, the checker's sha256, what each case expects and why, and the checks you ran. Everything stays in <work>: write nothing into jstack or jstack-evals and commit nothing. Reply with cases.json and the checker's sha256.
+and <work>/cases/<N>/FROZEN.md: the date, every case hash, the checker's sha256, what each case expects and why, and the checks you ran. These files are published later: in everything you write, use relative paths, or the words WORK, EVALS and JSTACK for the three directories, never an absolute home path. Everything stays in <work>: write nothing into jstack or jstack-evals and commit nothing. Reply with cases.json and the checker's sha256.
 ```
 
 ## Implementer

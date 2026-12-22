@@ -358,6 +358,18 @@ export function readablePath(path: string): boolean {
   return path.length > 0 && path.length <= 400 && !path.includes("\\") && path.split("/").every((part) => part !== "" && part !== "." && part !== "..");
 }
 
+export type Edit = { old: string; new: string };
+
+/** Apply exact-text edits in order. Throws, changing nothing, when an `old` is not found exactly once. */
+export function applyEdits(text: string, edits: Edit[]): string {
+  return edits.reduce((current, edit, i) => {
+    const at = current.indexOf(edit.old);
+    if (at === -1) throw new Error(`Edit ${i + 1}: its old text is not on the page. Nothing was written.`);
+    if (current.indexOf(edit.old, at + 1) !== -1) throw new Error(`Edit ${i + 1}: its old text is on the page more than once. Include more of the surrounding text. Nothing was written.`);
+    return current.slice(0, at) + edit.new + current.slice(at + edit.old.length);
+  }, text);
+}
+
 /** Where agents may write with write_page: wiki pages and the index. Raw captures and the log have their own tools. */
 export function writablePath(path: string): boolean {
   return path === "index.md" || /^wiki\/[^/\\]+\.md$/.test(path);
