@@ -95,6 +95,6 @@ The open retro findings were triaged: 28 issues, of which 20 became 12 rules in 
 Measure by 2027-01-31, from that period's pull requests and transcripts:
 
 - **j-build review:** defects of the replay, rerun or overlapping-run kind that a pull request bot or a person found after a CLEAN verdict; and defects brought in by a fix that CLEAN covered. Two or more of either kind: rewrite that rule.
-- **j-build proof:** reports without a working link to the proof, on hosts with an artifact viewer. More than one in ten: move the rule to the every-run list.
+- **j-build proof:** reports without a working link to the proof, outside the rule's two exceptions (no artifact viewer, or an unattended session where publishing can wait on an approval). More than one in ten: move the rule to the every-run list.
 - **j-deliver:** fix rounds started before every reviewer bot had finished, merges onto a base that had moved unread, and tickets closed by a merge against the brief. Any merge or ticket case, or three early fix rounds: rewrite that rule.
 - **All 12 rules:** a new finding that repeats one of the 20 issues means the rule was not applied. Two on the same rule: rewrite it or move it. No sign that a rule was ever used: propose cutting it.

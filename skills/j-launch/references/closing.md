@@ -25,7 +25,7 @@ The thread reports to the launching thread (or the wave manager the brief names)
 - **next steps:** what the launcher should do now (sync a local checkout, launch what this unblocked), open items for later work, and anything the owner must decide;
 - **retro findings:** each one with its issue or comment link, or marked rejected; "none" when the review found none.
 
-If the send fails, the same handoff goes in the thread's final message. The launcher acts on the next steps and relays the findings to the owner.
+If the send fails, the same handoff goes in the thread's final message. The launcher acts on the next steps and relays the findings to the owner. When a report, a research subagent's included, ends with a vault sync command, whoever receives that report runs it at once and checks that it printed `synced`; until then those pages are on this machine only.
 
 ## Settle and clean up
 
