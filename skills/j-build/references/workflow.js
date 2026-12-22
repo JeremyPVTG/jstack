@@ -1,6 +1,6 @@
 export const meta = {
   name: 'j-build-review',
-  description: 'j-build review stage: three fresh lenses on the branch diff, findings merged by root cause, each refuted independently, survivors fixed, checks re-run, verdict',
+  description: 'j-build review stage: three lenses on the branch diff (one reviewer for small work), findings merged by root cause, each refuted independently, survivors fixed, checks re-run, verdict',
   whenToUse: 'After the build stage of j-build, on a branch with committed or staged changes against the base the repository build file names',
   phases: [
     { title: 'Review', detail: 'correctness, repo rules, tests' },
@@ -10,9 +10,10 @@ export const meta = {
   ],
 }
 
-// args: { goal: string, base: string, buildFile?: string, checks?: string[] }
+// args: { goal: string, base: string, buildFile?: string, size?: 'small', checks?: string[] }
+// size 'small' runs one reviewer that covers all three lenses; anything else runs one reviewer per lens.
 // goal is one neutral sentence; base, buildFile and checks come from the repository's build file.
-// Fails closed: CLEAN only when every lens ran and every finding was refuted or fixed; when something was fixed,
+// Fails closed: CLEAN only when every lens ran on a non-empty change and every finding was refuted or fixed; when something was fixed,
 // every check must pass afterwards. With nothing fixed the code is unchanged, and j-build's Verify stage runs the checks.
 const goal = (args && args.goal) || 'the change on this branch'
 const base = (args && args.base) || 'origin/main'
@@ -22,6 +23,7 @@ const buildFile = (args && args.buildFile) || 'the build file AGENTS.md (or CLAU
 const FINDINGS = {
   type: 'object',
   properties: {
+    changedFiles: { type: 'array', items: { type: 'string' } },
     findings: {
       type: 'array',
       items: {
@@ -37,7 +39,7 @@ const FINDINGS = {
       },
     },
   },
-  required: ['findings'],
+  required: ['changedFiles', 'findings'],
 }
 
 const GROUPS = {
@@ -83,20 +85,27 @@ const FIXED = {
 }
 
 const skill = (mode) => `Load the j-review skill and follow it in ${mode} mode. The repository's build file is ${buildFile}; read it.`
-const scope = `${skill('assess')}\n\nThe change under review, in the current directory: \`git diff ${base}...HEAD\` (committed), \`git diff HEAD\` (staged and unstaged), and every untracked file \`git status --short\` lists (read those directly; plain git diff skips them). Its goal: ${goal}. Read the changed files and whatever they call. Report only defects with a concrete failure path; no style or formatting notes. Return an empty list when you find nothing real.`
+const readOnly = 'Other reviewers are reading this checkout at the same time, so edit nothing in it. To test by changing code, work in your own copy outside it.'
+const scope = `${skill('assess')}\n\nThe change under review, in the current directory: \`git diff ${base}...HEAD\` (committed), \`git diff HEAD\` (staged and unstaged), and every untracked file \`git status --short\` lists (read those directly; plain git diff skips them). Its goal: ${goal}. Read the changed files and whatever they call. Report only defects with a concrete failure path; no style or formatting notes. In \`changedFiles\`, list every path those commands show as changed, and leave it empty when they show none. Return an empty findings list when you find nothing real.\n\n${readOnly}`
 
-const LENSES = [
-  { key: 'correctness', prompt: `${scope}\n\nLens: correctness. Wrong results, crashes, resource leaks, races, error paths that leave state behind, contract mismatches with the caller (read the caller's code, not just the docs).` },
-  { key: 'rules', prompt: `${scope}\n\nLens: the repository's own rules. Read AGENTS.md (or CLAUDE.md), the build file, and any principles or decision records they point to. Report changes that break those rules, or that contradict a recorded decision without adding a new decision record.` },
-  { key: 'tests', prompt: `${scope}\n\nLens: tests. Behaviour the change adds that no test exercises, tests that pass for the wrong reason, timing races in tests, fakes that diverge from the real interface they stand in for.` },
+const LENS_TEXT = [
+  { key: 'correctness', text: `Lens: correctness. Wrong results, crashes, resource leaks, races, error paths that leave state behind, contract mismatches with the caller (read the caller's code, not just the docs).` },
+  { key: 'rules', text: `Lens: the repository's own rules. Read AGENTS.md (or CLAUDE.md), the build file, and any principles or decision records they point to. Report changes that break those rules, or that contradict a recorded decision without adding a new decision record.` },
+  { key: 'tests', text: `Lens: tests. Behaviour the change adds that no test exercises, tests that pass for the wrong reason, timing races in tests, fakes that diverge from the real interface they stand in for.` },
 ]
+const LENSES = args && args.size === 'small'
+  ? [{ key: 'all', prompt: `${scope}\n\nCover all three lenses.\n\n${LENS_TEXT.map((l) => l.text).join('\n\n')}` }]
+  : LENS_TEXT.map((l) => ({ key: l.key, prompt: `${scope}\n\n${l.text}` }))
 
 const describe = (f, i) => `${i}. (${f.severity}) ${f.file}:${f.line || '?'}: ${f.claim}. Failure: ${f.failure}`
 
 phase('Review')
 const reviews = await parallel(LENSES.map((lens) => () => agent(lens.prompt, { label: `review:${lens.key}`, phase: 'Review', schema: FINDINGS })))
-const failedLenses = LENSES.filter((_, i) => !reviews[i]).map((l) => l.key)
-if (failedLenses.length) log(`Lens(es) that returned nothing: ${failedLenses.join(', ')}. The verdict cannot be CLEAN.`)
+// A lens that saw no changed files reviewed nothing: a wrong base, or work that is on another branch.
+const emptyLenses = LENSES.filter((_, i) => reviews[i] && !reviews[i].changedFiles.length).map((l) => l.key)
+if (emptyLenses.length) log(`Lens(es) that saw no changed files against ${base}: ${emptyLenses.join(', ')}. Check the base and the branch.`)
+const failedLenses = LENSES.filter((_, i) => !reviews[i] || !reviews[i].changedFiles.length).map((l) => l.key)
+if (failedLenses.length) log(`Lens(es) that did not review the change: ${failedLenses.join(', ')}. The verdict cannot be CLEAN.`)
 const all = reviews.filter(Boolean).flatMap((r) => r.findings)
 if (all.length === 0) {
   return { verdict: failedLenses.length ? 'FINDINGS' : 'CLEAN', failedLenses, confirmed: [], refuted: [], unverified: [], fix: null }
@@ -131,7 +140,7 @@ phase('Verify')
 const judged = await parallel(
   merged.map((f, i) => () =>
     agent(
-      `${skill('confirm')}\n\nTry to refute this review finding about the change in the current directory (diff against ${base}). Read the code yourself. Set refuted=true unless you can trace the failure path in the code; also refute it if it is already handled or lies outside the change.\n\nFinding (${f.severity}) at ${f.file}:${f.line || '?'}: ${f.claim}\nClaimed failure: ${f.failure}`,
+      `${skill('confirm')}\n\nTry to refute this review finding about the change in the current directory (diff against ${base}). Read the code yourself. Set refuted=true unless you can trace the failure path in the code; also refute it if it is already handled or lies outside the change. ${readOnly}\n\nFinding (${f.severity}) at ${f.file}:${f.line || '?'}: ${f.claim}\nClaimed failure: ${f.failure}`,
       { label: `verify:${i + 1}`, phase: 'Verify', schema: VERDICT },
     ).then((v) => (v ? { ...f, verdict: v } : null)),
   ),
