@@ -7,17 +7,21 @@ export const meta = {
     { title: 'Merge', detail: 'group findings by root cause' },
     { title: 'Verify', detail: 'one independent refuter per merged finding' },
     { title: 'Fix', detail: 'apply confirmed findings and re-run the checks' },
+    { title: 'Confirm', detail: 'a fresh reviewer on a fix that added or replaced a mechanism' },
   ],
 }
 
-// args: { goal: string, base: string, buildFile?: string, size?: 'small', checks?: string[] }
+// args: { goal: string, base: string, buildFile?: string, size?: 'small', checks?: string[], questions?: string[] }
 // size 'small' runs one reviewer that covers all three lenses; anything else runs one reviewer per lens.
-// goal is one neutral sentence; base, buildFile and checks come from the repository's build file.
+// goal is one neutral sentence; base, buildFile and checks come from the repository's build file; questions are the
+// repository review checklist's checkable rules, one question each, for the correctness and tests reviewers.
 // Fails closed: CLEAN only when every lens ran on a non-empty change and every finding was refuted or fixed; when something was fixed,
-// every check must pass afterwards. With nothing fixed the code is unchanged, and j-build's Verify stage runs the checks.
+// every check must pass afterwards and every fix that added or replaced a mechanism must pass a fresh confirm pass (no answer counts
+// as one that did). With nothing fixed the code is unchanged, and j-build's Verify stage runs the checks.
 const goal = (args && args.goal) || 'the change on this branch'
 const base = (args && args.base) || 'origin/main'
 const checks = (args && args.checks) || []
+const questions = (args && args.questions) || []
 const buildFile = (args && args.buildFile) || 'the build file AGENTS.md (or CLAUDE.md) names for building'
 
 const FINDINGS = {
@@ -67,10 +71,27 @@ const VERDICT = {
   required: ['refuted', 'reason'],
 }
 
+const CONFIRMED_FIX = {
+  type: 'object',
+  properties: {
+    resolved: { type: 'boolean' },
+    newDefects: { type: 'array', items: { type: 'string' } },
+    reason: { type: 'string' },
+  },
+  required: ['resolved', 'newDefects'],
+}
+
 const FIXED = {
   type: 'object',
   properties: {
-    fixed: { type: 'array', items: { type: 'integer' } },
+    fixed: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { finding: { type: 'integer' }, newMechanism: { type: 'boolean' } },
+        required: ['finding', 'newMechanism'],
+      },
+    },
     notFixed: { type: 'array', items: { type: 'string' } },
     checks: {
       type: 'array',
@@ -88,14 +109,17 @@ const skill = (mode) => `Load the j-review skill and follow it in ${mode} mode. 
 const readOnly = 'Other reviewers are reading this checkout at the same time, so edit nothing in it. To test by changing code, work in your own copy outside it.'
 const scope = `${skill('assess')}\n\nThe change under review, in the current directory: \`git diff ${base}...HEAD\` (committed), \`git diff HEAD\` (staged and unstaged), and every untracked file \`git status --short\` lists (read those directly; plain git diff skips them). Its goal: ${goal}. Read the changed files and whatever they call. Report only defects with a concrete failure path; no style or formatting notes. In \`changedFiles\`, list every path those commands show as changed, and leave it empty when they show none. Return an empty findings list when you find nothing real.\n\n${readOnly}`
 
+const asks = questions.length
+  ? `\n\nAnswer each of these questions, taken from the repository's review checklist, about the change, and report every breach as a finding:\n${questions.map((q, i) => `${i + 1}. ${q}`).join('\n')}`
+  : ''
 const LENS_TEXT = [
-  { key: 'correctness', text: `Lens: correctness. Wrong results, crashes, resource leaks, races, error paths that leave state behind, contract mismatches with the caller (read the caller's code, not just the docs).` },
+  { key: 'correctness', ask: true, text: `Lens: correctness. Wrong results, crashes, resource leaks, races, error paths that leave state behind, contract mismatches with the caller (read the caller's code, not just the docs). Treat a rerun, retry or redelivery of the same event as a repeated write, and two runs close together as a race, and trace a forced interleaving of each.` },
   { key: 'rules', text: `Lens: the repository's own rules. Read AGENTS.md (or CLAUDE.md), the build file, and any principles or decision records they point to. Report changes that break those rules, or that contradict a recorded decision without adding a new decision record.` },
-  { key: 'tests', text: `Lens: tests. Behaviour the change adds that no test exercises, tests that pass for the wrong reason, timing races in tests, fakes that diverge from the real interface they stand in for.` },
+  { key: 'tests', ask: true, text: `Lens: tests. Behaviour the change adds that no test exercises, tests that pass for the wrong reason, timing races in tests, fakes that diverge from the real interface they stand in for. Code that can replay an event or interleave two runs needs a test that forces it against the real store; a test that compares generated SQL or call order does not count.` },
 ]
 const LENSES = args && args.size === 'small'
-  ? [{ key: 'all', prompt: `${scope}\n\nCover all three lenses.\n\n${LENS_TEXT.map((l) => l.text).join('\n\n')}` }]
-  : LENS_TEXT.map((l) => ({ key: l.key, prompt: `${scope}\n\n${l.text}` }))
+  ? [{ key: 'all', prompt: `${scope}\n\nCover all three lenses.\n\n${LENS_TEXT.map((l) => l.text).join('\n\n')}${asks}` }]
+  : LENS_TEXT.map((l) => ({ key: l.key, prompt: `${scope}\n\n${l.text}${l.ask ? asks : ''}` }))
 
 const describe = (f, i) => `${i}. (${f.severity}) ${f.file}:${f.line || '?'}: ${f.claim}. Failure: ${f.failure}`
 
@@ -108,7 +132,7 @@ const failedLenses = LENSES.filter((_, i) => !reviews[i] || !reviews[i].changedF
 if (failedLenses.length) log(`Lens(es) that did not review the change: ${failedLenses.join(', ')}. The verdict cannot be CLEAN.`)
 const all = reviews.filter(Boolean).flatMap((r) => r.findings)
 if (all.length === 0) {
-  return { verdict: failedLenses.length ? 'FINDINGS' : 'CLEAN', failedLenses, confirmed: [], refuted: [], unverified: [], fix: null }
+  return { verdict: failedLenses.length ? 'FINDINGS' : 'CLEAN', failedLenses, confirmed: [], refuted: [], unverified: [], fix: null, confirmedFix: null }
 }
 
 phase('Merge')
@@ -152,19 +176,34 @@ const unverified = decided.filter((f) => !f.verdict)
 if (unverified.length) log(`${unverified.length} finding(s) got no refuter verdict. The verdict cannot be CLEAN.`)
 const incomplete = failedLenses.length > 0 || unverified.length > 0
 if (confirmed.length === 0) {
-  return { verdict: incomplete ? 'FINDINGS' : 'CLEAN', failedLenses, confirmed, refuted, unverified, fix: null }
+  return { verdict: incomplete ? 'FINDINGS' : 'CLEAN', failedLenses, confirmed, refuted, unverified, fix: null, confirmedFix: null }
 }
 
 phase('Fix')
 const checkLines = checks.length ? checks.map((c) => `- ${c}`).join('\n') : '- (none given: run the tests for the files you change, one suite at a time)'
 const fix = await agent(
-  `${skill('fix')}\n\nFix these confirmed review findings in the current directory, with the smallest change each, and add or adjust a test for each where practical. In \`fixed\`, list the number of each finding you fixed; put any you could not fix in \`notFixed\` with the reason. Do not commit or push. Follow the build file's rules for where and how to run checks.\n\nFindings:\n${confirmed.map((f, i) => describe(f, i + 1)).join('\n')}\n\nThen run these checks and report each result with the last lines of its output, using the exact command text below. Read each command's exit status; do not pipe output through tail or head without set -o pipefail:\n${checkLines}`,
+  `${skill('fix')}\n\nFix these confirmed review findings in the current directory, with the smallest change each, and add or adjust a test for each where practical. For each finding you fixed, put an entry in \`fixed\` with its number and \`newMechanism\`: true when the fix added or replaced a mechanism, false when it only changed the lines the finding cited. Put any you could not fix in \`notFixed\` with the reason. Do not commit or push. Follow the build file's rules for where and how to run checks.\n\nFindings:\n${confirmed.map((f, i) => describe(f, i + 1)).join('\n')}\n\nThen run these checks and report each result with the last lines of its output, using the exact command text below. Read each command's exit status; do not pipe output through tail or head without set -o pipefail:\n${checkLines}`,
   { label: 'fix', phase: 'Fix', schema: FIXED },
 )
 // Every requested check needs a passing result; with none requested, at least one check must have run and passed.
 const ran = fix ? fix.checks : []
 const checksPass = ran.length > 0 && ran.every((c) => c.passed) &&
   checks.every((cmd) => ran.some((c) => c.command.trim() === cmd.trim() && c.passed))
-const allFixed = Boolean(fix) && confirmed.every((_, i) => fix.fixed.includes(i + 1)) && fix.notFixed.length === 0
-const clean = !incomplete && allFixed && checksPass
-return { verdict: clean ? 'CLEAN' : 'FINDINGS', failedLenses, confirmed, refuted, unverified, fix }
+const fixedNumbers = fix ? fix.fixed.map((f) => f.finding) : []
+const allFixed = Boolean(fix) && confirmed.every((_, i) => fixedNumbers.includes(i + 1)) && fix.notFixed.length === 0
+// A fix that added or replaced a mechanism is itself unreviewed code. No answer counts as one that did.
+const mechanismFixes = fix ? fix.fixed.filter((f) => f.newMechanism !== false).map((f) => f.finding) : []
+if (!allFixed || !checksPass) return { verdict: 'FINDINGS', failedLenses, confirmed, refuted, unverified, fix, confirmedFix: null }
+if (!mechanismFixes.length) {
+  return { verdict: incomplete ? 'FINDINGS' : 'CLEAN', failedLenses, confirmed, refuted, unverified, fix, confirmedFix: null }
+}
+
+phase('Confirm')
+const confirmedFix = await agent(
+  `${skill('confirm')}\n\nA reviewer's findings on this change have just been fixed in the current directory, and the fix for finding(s) ${mechanismFixes.join(', ')} added or replaced a mechanism rather than only changing the lines the finding cited. Read that fix itself (\`git diff HEAD\` and \`git diff ${base}...HEAD\`, plus every untracked file \`git status --short\` lists) and answer both questions. Set \`resolved\` true only when each finding below is genuinely resolved by the fix. In \`newDefects\`, list every new defect the fix brings, with its failure path; an empty list is a valid answer. ${readOnly}\n\nFindings the fix claims to resolve:\n${confirmed.map((f, i) => describe(f, i + 1)).join('\n')}`,
+  { label: 'confirm-fix', phase: 'Confirm', schema: CONFIRMED_FIX },
+)
+if (!confirmedFix) log('The confirm pass on the fix returned nothing. The verdict cannot be CLEAN.')
+else if (confirmedFix.newDefects.length) log(`The confirm pass found ${confirmedFix.newDefects.length} new defect(s) in the fix.`)
+const fixHolds = Boolean(confirmedFix) && confirmedFix.resolved && confirmedFix.newDefects.length === 0
+return { verdict: !incomplete && fixHolds ? 'CLEAN' : 'FINDINGS', failedLenses, confirmed, refuted, unverified, fix, confirmedFix }
