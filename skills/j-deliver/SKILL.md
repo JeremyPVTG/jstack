@@ -22,7 +22,7 @@ If you cannot push from here, use only a route the build file names (a runner, a
 
 ## Watch
 
-Work an open PR one push wave at a time. After every push (Publish's too) and before calling checks pending, read `mergeable` and list the head commit's workflow runs (`gh run list --commit <sha>`); GitHub Actions runs no `pull_request` workflow on a conflicting PR. With no CI configured, say so instead. On a mergeable PR, start a fix round once every configured reviewer bot has finished on the current head (its review names that commit). Report each run or bot still missing at the host's time limit, or 30 minutes after the push when its rules set none, instead of waiting longer.
+Work an open PR one push wave at a time. After every push (Publish's too) and before calling checks pending, read `mergeable` and list the head commit's workflow runs (`gh run list --commit <sha>`); GitHub Actions runs no `pull_request` workflow on a conflicting PR. With no CI configured, say so instead. On a mergeable PR, start a fix round once every configured reviewer bot has finished on the current head (its review names that commit). Report each run or bot still missing at the host's time limit, or 30 minutes after the push when the host has waiting rules but no limit.
 
 1. **Conflicts:** resolve one only by merging the base when the build file allows it, never by rebasing; otherwise report that CI cannot start until it is resolved.
 2. **Review threads:** decide each with j-review's triage mode; fix the fix items in fix mode.
