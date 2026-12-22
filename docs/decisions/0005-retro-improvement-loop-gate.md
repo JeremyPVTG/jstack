@@ -1,6 +1,6 @@
 # 0005: Gate automated skill changes on frozen, separately authored cases
 
-Date: 2026-11-25. Status: accepted.
+Date: 2026-11-25. Status: superseded as the route for skill changes by [0008](0008-skill-changes-by-draft-pr-and-measurement.md) on 2026-12-21; the loop is paused.
 
 ## Context
 

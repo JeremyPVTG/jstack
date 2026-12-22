@@ -13,4 +13,6 @@ For requested tracker changes, inspect the property schema and dependencies, hon
 
 For public copy, check attribution, customer or partner status, quantities, and disclosure choices. Replace unsupported claims with grounded wording while preserving supported detail.
 
+Before a quote, or a line that makes a claim, reaches the owner as an option or a draft, open its source and confirm the author, the subject and the exact wording. The line claims no more than the source states: check each verb of change or adoption (moved, adopted, cut, led) against it.
+
 Report the resulting state and its limits. Updating a tracker or editing copy does not imply authorization to publish or contact anyone.
