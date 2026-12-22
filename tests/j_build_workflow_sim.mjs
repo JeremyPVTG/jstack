@@ -57,6 +57,8 @@ const cases = {
   'new mechanism: the confirm agent returned nothing': [{}, { ...oneConfirmed, fix: fixOne(true), confirmFix: null }, 'FINDINGS', null, true],
   'no mechanism answer counts as a new mechanism': [{}, { ...oneConfirmed, fix: fixOne(undefined), confirmFix: passed }, 'CLEAN', null, true],
   'no mechanism answer, no confirm pass': [{}, { ...oneConfirmed, fix: fixOne(undefined), confirmFix: null }, 'FINDINGS', null, true],
+  'a lens failed, a line-level fix passed its checks': [{}, { 'review:rules': null, ...oneConfirmed, fix: fixOne(false) }, 'FINDINGS'],
+  'a lens failed, a mechanism fix was confirmed': [{}, { 'review:rules': null, ...oneConfirmed, fix: fixOne(true), confirmFix: passed }, 'FINDINGS', null, true],
 }
 
 let failures = 0
