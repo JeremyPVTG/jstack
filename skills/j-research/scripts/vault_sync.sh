@@ -48,7 +48,7 @@ else
   git add -A
 fi
 if ! git diff --cached --quiet; then
-  git commit -q -m "Sync from $(hostname -s) $(date -u +%Y-%m-%dT%H:%MZ)" || { log "commit failed"; exit 1; }
+  git commit -q -m "Sync from $(hostname | cut -d. -f1) $(date -u +%Y-%m-%dT%H:%MZ)" || { log "commit failed"; exit 1; }
 fi
 
 # Name the remote branch in full, so neither the pull configuration nor a concurrent fetch changes what is merged.
