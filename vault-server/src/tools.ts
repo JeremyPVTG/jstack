@@ -1,7 +1,7 @@
 import { Server } from "@modelcontextprotocol/server";
 import { GitHubError, headSha, readFile, snapshotAt, writeFile, type Repo } from "./github";
 import { indexFile, semanticMatches, type VaultIndex } from "./semantic";
-import { capturePath, captureText, droppedIndexEntries, frontmatter, fuse, guideText, INDEX_SECTIONS, indexEntryProblems, isPageType, lint, logLine, search, skills, upsertIndex, wikiProblems, writablePath, type Capture, type Files } from "./vault";
+import { applyEdits, capturePath, captureText, droppedIndexEntries, frontmatter, fuse, guideText, INDEX_SECTIONS, indexEntryProblems, isPageType, lint, logLine, search, skills, upsertIndex, wikiProblems, writablePath, type Capture, type Edit, type Files } from "./vault";
 
 export interface VaultEnv {
   OAUTH_KV: KVNamespace;
@@ -34,6 +34,7 @@ export const TOOLS: Tool[] = [
   { name: "read", description: "Read one vault file by path, e.g. 'wiki/LLM wiki maintenance.md'. Returns its text and sha (needed to replace it).", inputSchema: { type: "object", properties: { path: str("Path from the vault root") }, required: ["path"] }, annotations: READ },
   { name: "list", description: "List vault file paths under a folder (e.g. 'wiki/' or 'raw/2026-11/').", inputSchema: { type: "object", properties: { prefix: str("Folder prefix; empty for everything") } }, annotations: READ },
   { name: "write_page", description: "Create or replace a wiki page (wiki/<Title>.md) or index.md. To replace, pass the sha from `read`; the write fails if the file changed since. Wiki pages need valid frontmatter (type, reviewed, volatility, sources). List new pages with add_to_index; rewrite index.md only to restructure it.", inputSchema: { type: "object", properties: { path: str("wiki/<Title>.md or index.md"), content: str("Full new file content"), sha: str("sha from read, required when replacing"), message: str("Short commit message") }, required: ["path", "content"] } },
+  { name: "edit_page", description: "Change part of a wiki page without resending it. Each edit replaces `old`, copied exactly from the page and found there exactly once, with `new`. Edits apply in order, all or none. Pass the sha from `read`; the edit fails if the page changed since. Use write_page for a new page or a rewrite, and add_to_index for index.md.", inputSchema: { type: "object", properties: { path: str("wiki/<Title>.md"), sha: str("sha from read"), edits: { type: "array", minItems: 1, items: { type: "object", properties: { old: str("Text on the page now, found exactly once"), new: str("Its replacement; empty deletes it") }, required: ["old", "new"] } }, message: str("Short commit message") }, required: ["path", "sha", "edits"] } },
   { name: "add_to_index", description: "List a wiki page in index.md, or replace its line. One line, at most 280 characters, ending with the date. Use this instead of rewriting index.md.", inputSchema: { type: "object", properties: { title: str("Page title, as in wiki/<Title>.md"), summary: str("One-line summary, at most 280 characters, ending with the date, e.g. '... (2026-11-24).'") }, required: ["title", "summary"] } },
   { name: "capture_source", description: "Save a decisive source to raw/ (create-only; captured sources never change). Keep verbatim the passages that support conclusions.", inputSchema: { type: "object", properties: { slug: str("short-slug"), url: str("Source URL"), title: str("Title"), author: str("Author"), published: str("YYYY-MM-DD or unknown"), kind: { type: "string", enum: ["docs", "code", "paper", "forum", "video", "social", "article", "dataset"] }, version: str("Software version described, if any"), body: str("Relevant extract") }, required: ["slug", "url", "title", "kind", "body"] } },
   { name: "append_log", description: "Append one entry to log.md for a research run, ingest, or lint pass.", inputSchema: { type: "object", properties: { kind: { type: "string", enum: ["research", "ingest", "lint"] }, summary: str("Question, topic, or result"), pages: { type: "array", items: { type: "string" }, description: "Wiki page titles touched" }, spend: str("Approximate paid spend for the run, e.g. ~$0.12; omit if none") }, required: ["kind", "summary"] } },
@@ -83,6 +84,15 @@ const toCapture = (args: Record<string, unknown>): Capture => {
     version: optional(args.version),
     body: String(args.body ?? ""),
   };
+};
+
+/** Tool arguments as edits; each needs a non-empty `old` and a `new`. */
+const toEdits = (value: unknown): Edit[] => {
+  if (!Array.isArray(value) || value.length === 0) throw new Error("edits must be a list with at least one {old, new}.");
+  return value.map((item: unknown) => {
+    if (typeof item !== "object" || item === null || !("old" in item) || !("new" in item) || typeof item.old !== "string" || typeof item.new !== "string" || item.old === "") throw new Error("Each edit needs `old` (not empty) and `new`, both text.");
+    return { old: item.old, new: item.new };
+  });
 };
 
 const vaultRepo = (env: VaultEnv): Repo => ({ slug: env.VAULT_REPO, branch: "main", token: env.VAULT_GITHUB_TOKEN });
@@ -136,6 +146,20 @@ export function vaultServer(env: VaultEnv): Server {
         const result = await writeFile(vault, path, content, args.message ? `agent: ${String(args.message).slice(0, 100)}` : `agent: update ${path}`, args.sha ? String(args.sha) : undefined);
         await indexFile(env.VAULT_SEARCH, env.OAUTH_KV, path, content);
         return `Saved ${path} (sha ${result.sha}). ${path.startsWith("wiki/") ? "List it with add_to_index, then run lint." : ""}`;
+      }
+      case "edit_page": {
+        const path = String(args.path ?? "");
+        if (!path.startsWith("wiki/") || !writablePath(path)) throw new Error("edit_page only edits wiki/<Title>.md. Use add_to_index for index.md.");
+        const edits = toEdits(args.edits);
+        const file = await readFile(vault, path);
+        if (!file) throw new Error(`No page at ${path}. Create it with write_page.`);
+        if (file.sha !== String(args.sha ?? "")) throw new GitHubError(409, `${path} changed since you read it. Read it again, reapply your edit, and retry.`);
+        const content = applyEdits(file.text, edits);
+        const problems = wikiProblems(content);
+        if (problems.length) throw new Error(`Frontmatter: ${problems.join("; ")}`);
+        const result = await writeFile(vault, path, content, args.message ? `agent: ${String(args.message).slice(0, 100)}` : `agent: edit ${path}`, file.sha);
+        await indexFile(env.VAULT_SEARCH, env.OAUTH_KV, path, content);
+        return `Saved ${path} (sha ${result.sha}), ${edits.length} edit${edits.length === 1 ? "" : "s"}.`;
       }
       case "add_to_index": {
         const entry = { title: String(args.title ?? "").trim(), summary: String(args.summary ?? "").trim() };

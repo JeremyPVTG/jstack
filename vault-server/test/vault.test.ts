@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { localDate } from "../src/tools";
-import { captureText, capturePath, droppedIndexEntries, guideText, INDEX_SECTIONS, indexEntryProblems, lint, listField, logLine, readablePath, search, skills, untar, upsertIndex, wikiProblems, writablePath, type Files } from "../src/vault";
+import { applyEdits, captureText, capturePath, droppedIndexEntries, guideText, INDEX_SECTIONS, indexEntryProblems, lint, listField, logLine, readablePath, search, skills, untar, upsertIndex, wikiProblems, writablePath, type Files } from "../src/vault";
 
 const page = (title: string, body = "", type = "topic", reviewed = "2026-11-01", volatility = "medium") =>
   `---\ntype: ${type}\nreviewed: ${reviewed}\nvolatility: ${volatility}\nsources:\n  - "[[raw/2026-11/2026-11-01 source]]"\n---\n\n# ${title}\n\n${body}\n`;
@@ -330,5 +330,18 @@ describe("guideText", () => {
     const text = guideText(undefined, undefined);
     expect(text).toContain("(no AGENTS.md)");
     expect(text).toContain("index.md lists 0 wiki pages");
+  });
+});
+
+describe("page edits", () => {
+  it("changes only the named text, in order, and takes $ literally", () => {
+    expect(applyEdits("one two three", [{ old: "two", new: "$& 2" }, { old: "$& 2 three", new: "2, 3" }])).toBe("one 2, 3");
+    expect(applyEdits("keep drop", [{ old: " drop", new: "" }])).toBe("keep");
+  });
+
+  it("refuses text that is missing or found twice, overlaps included", () => {
+    expect(() => applyEdits("one two", [{ old: "three", new: "3" }])).toThrow("not on the page");
+    expect(() => applyEdits("one one", [{ old: "one", new: "1" }])).toThrow("more than once");
+    expect(() => applyEdits("aaa", [{ old: "aa", new: "b" }])).toThrow("more than once");
   });
 });
