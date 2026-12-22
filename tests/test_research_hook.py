@@ -51,7 +51,8 @@ class Main(unittest.TestCase):
         self.assertEqual((code, out), (0, ""))
         self.assertIn("classifier failed", err)
     def test_skips_host_delivered_results_and_notices(self):
-        for prompt in ("Delegated task node:abc (Smoke 1) [completed]:\nThe current LTS is 26.", "<task-notification>\n<task-id>x</task-id>", "[SYSTEM NOTIFICATION - NOT USER INPUT] background task done"):
+        for prompt in ("Delegated task node:abc (Smoke 1) [completed]:\nThe current LTS is 26.", "<task-notification>\n<task-id>x</task-id>", "[SYSTEM NOTIFICATION - NOT USER INPUT] background task done",
+                       "Update on pull request #12 (Add pricing), which T3 Code is watching for you:\nThe preview uses the latest version."):
             _, out, _, judge = run(prompt, answers(changing=0.95))
             self.assertEqual(out, ""); judge.assert_not_called()
 
