@@ -11,6 +11,30 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def anchors(markdown):
+    """The heading anchors GitHub gives a Markdown document. Headings inside code fences do not count."""
+    found, fence = set(), None
+    for line in markdown.splitlines():
+        mark = re.match(r' {0,3}(`{3,}|~{3,})', line)
+        if mark:
+            if fence is None:
+                fence = mark.group(1)
+            elif mark.group(1).startswith(fence):
+                fence = None
+            continue
+        heading = None if fence else re.match(r' {0,3}#{1,6}\s+(.*?)(?:\s+#+)?\s*$', line)
+        if not heading:
+            continue
+        text = re.sub(r'\[([^\]]*)\]\([^)]*\)', r'\1', heading.group(1))
+        slug = re.sub(r'[^\w\- ]', '', text.lower()).replace(' ', '-')
+        name, n = slug, 0
+        while name in found:
+            n += 1
+            name = f'{slug}-{n}'
+        found.add(name)
+    return found
+
+
 def main():
     entries = {}
     for path in sorted((ROOT / 'skills').glob('*/SKILL.md')):
@@ -35,9 +59,13 @@ def main():
         if '.local' in path.parts or 'node_modules' in path.parts:
             continue
         for link in re.findall(r'\]\(([^)]+)\)', path.read_text()):
-            if ':' in link or link.startswith('#'):
+            if ':' in link:
                 continue
-            assert (path.parent / link.split('#')[0]).exists(), str(path) + ': ' + link
+            file, _, anchor = link.partition('#')
+            target = path.parent / file if file else path
+            assert target.exists(), str(path) + ': ' + link
+            if anchor and target.suffix == '.md':
+                assert anchor in anchors(target.read_text()), f'{path}: no heading for {link}'
     for path in ROOT.rglob('*.json'):
         if '.local' not in path.parts and 'node_modules' not in path.parts:
             json.loads(path.read_text())
