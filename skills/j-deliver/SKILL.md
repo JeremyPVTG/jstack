@@ -22,7 +22,7 @@ If you cannot push from here, use only a route the build file names (a runner, a
 
 ## Watch
 
-Work an open PR one push wave at a time. After every push (Publish's too) and before calling checks pending, read `mergeable` and list the head commit's workflow runs (`gh run list --commit <sha>`); GitHub Actions runs no `pull_request` workflow on a conflicting PR. With no CI configured, say so instead. Start a wave once every configured reviewer bot has finished on the current head (its review names that commit). When the host's waiting rules run out, report each run or bot still missing instead of waiting.
+Work an open PR one push wave at a time. After every push (Publish's too) and before calling checks pending, read `mergeable` and list the head commit's workflow runs (`gh run list --commit <sha>`); GitHub Actions runs no `pull_request` workflow on a conflicting PR. With no CI configured, say so instead. On a mergeable PR, start a fix round once every configured reviewer bot has finished on the current head (its review names that commit). Report each run or bot still missing at the host's time limit, or 30 minutes after the push when it sets none, instead of waiting longer.
 
 1. **Conflicts:** resolve one only by merging the base when the build file allows it, never by rebasing; otherwise report that CI cannot start until it is resolved.
 2. **Review threads:** decide each with j-review's triage mode; fix the fix items in fix mode.
@@ -43,7 +43,7 @@ Ready means, at the current head: no merge conflicts (`gh pr view <n> --json mer
 
 Only after Readiness passes, with the go item 2 of Every run requires.
 
-1. **Base:** read the base tip in its own call right before merging (`git fetch origin`, then `git rev-parse origin/<base>`) and read it before sending the merge; `--match-head-commit` pins the head, not the base. If the base moved since the approved check, merge it in or trial-merge it, rerun the required checks, and tell the owner before merging.
+1. **Base:** read the base tip in its own call right before merging (`git fetch origin`, then `git rev-parse origin/<base>`) and read it before sending the merge; `--match-head-commit` pins the head, not the base. If the base moved since the approved check, run the required checks on the branch merged with the new base (merge it in, or trial-merge it locally), and tell the owner before merging.
 2. **Tracker:** name each ticket the merge will close or move (a closing keyword, or a tracker integration that acts on merge). If the brief or build file gates that change, turn the automation off for that link or get the owner's go first.
 3. **Stack:** follow [Merging a stack](references/stack.md).
 
