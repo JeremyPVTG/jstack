@@ -79,8 +79,11 @@ Scope: every skill, its references and the retro loop, read against Anthropic's 
 - **j-launch:** the closing steps moved to `references/closing.md`, so a launched thread reads those alone. Briefs list what needs no approval, because Opus 5.6 can stop for minor side effects and treat another agent's warning as a rule.
 - **Retro findings:** 103 awaited triage while the loop had worked three with no accepted change, so filing now needs real rework and a likely recurrence on another task.
 
+- **j-launch checks rewritten:** 37 findings asked for one more line each. They reduce to two rules, so `brief-checks.md` and `parallel-launches.md` were rewritten around them: confirm what the brief names from where the thread will run, and read siblings before asking and tell them on learning.
+
 Measure by 2027-01-31, from that period's transcripts and pull requests:
 
 - **Small review:** count defects found after merge in changes sized Small. Two or more that a separate lens would plausibly have caught: restore three reviewers.
 - **Filing bar:** at most five new findings a week, and at least half accepted at triage. Otherwise tighten it again.
+- **Rewritten checks:** new findings about something a brief named that the thread could not use, or a sibling's input that was missed. More than three in the period: the rules are not being applied, so move the failing one into SKILL.md step 3.
 - **No-approval list:** no launched thread took a step its brief listed as a stop. One that did: narrow the list.

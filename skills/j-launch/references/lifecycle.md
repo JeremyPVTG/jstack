@@ -29,7 +29,7 @@ For each directory:
    ```
 
    On Linux the form is `script -q -c '<command>' <log>` (not yet tested). The log holds "Created cloud session", the session's claude.ai/code link and `claude --teleport <session-id>`; record the id and link. The session clones the checkout's current branch from GitHub and works on a new `claude/` branch made from it. The clone holds only that branch, so the brief's first instruction is to fetch the base by its full refspec and start the named branch from it (`git fetch origin +refs/heads/<base>:refs/remotes/origin/<base>` and `git switch -c <branch> origin/<base>`); a plain `git fetch origin <base>` leaves `origin/<base>` missing, and tools that diff against the base fail. The brief also says to run any command that can take over a minute detached (`nohup sh -c '<command>; echo $? > <exit file>' > <log> 2>&1 &`) and poll it with commands that return within a minute: a session left on one long foreground command can stop reporting and miss follow-ups. Start one detached command per call and check that its log file exists before polling.
-5. **Follow-ups** need no terminal: `claude -p "<message>" --cloud <session-id> --output-format json < /dev/null`, with the same environment, prints `{"ok": true, ...}` and does not wait for a reply.
+5. **Follow-ups** need no terminal: `claude -p "<message>" --cloud <session-id> --output-format json < /dev/null`, with the same environment, prints `{"ok": true, ...}` and does not wait for a reply. Send one only when the session is idle, after its last report: one sent mid-turn can start a second run on the same branch. While it runs, put new input in the PR it reports in, or wait for its next stop.
 6. **When it fails:**
    - The run hangs or exits without a session id: the checkout's path is not trusted (step 2; from a worktree, the main checkout's path).
    - "Branch <name> is not on GitHub": the session started from an older pushed commit or the default branch. Push, or launch from the base.
@@ -71,8 +71,9 @@ The launcher removes a finished child's local worktree; the child cannot do it s
 2. The child's thread is settled.
 3. Nothing would be lost: `git -C <worktree> status --porcelain --ignored` lists only rebuildable output (dependencies, build and cache folders). Show the owner anything else it lists, such as env files, data or saved evidence, and keep the worktree until they decide.
 4. The work is on GitHub. After `git -C <worktree> fetch --prune`, either `git -C <worktree> branch -r --contains HEAD` lists a branch (pushed, or merged into the base), or the branch's merged PR has HEAD as its head commit (`gh pr list --head <branch> --state merged --json headRefOid`), which covers a squash merge whose branch was deleted.
+5. A worktree of another repository inside it passes checks 3 and 4 too, and is removed first, from its own repository.
 
-Then, from the owning repository's main checkout, run `git worktree remove <worktree>` without `--force`. When git refuses, stop and report its reason.
+Then, from the owning repository's main checkout, run `git worktree remove <worktree>` without `--force`. When git refuses, stop and report its reason. A later message to a settled child can recreate its worktree, so check again after any late relay.
 
 ## Scratch folders
 
