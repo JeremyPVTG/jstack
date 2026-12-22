@@ -5,7 +5,9 @@ description: Run jstack's retro improvement loop for one retro finding, one runn
 
 # Retro loop
 
-Move one retro finding one step, then stop. `scripts/retro_loop.py` (the runner) owns the queue state, the caps and every refusal. This skill does the agent and eval work a step needs and records the result with the runner. Terms are in `GLOSSARY.md`; the gate is ADR 0005 (`docs/decisions/0005-retro-improvement-loop-gate.md`). The command surfaces are `python3 scripts/retro_loop.py --help` and `python3 <evals>/harness/retro-loop/run.py --help`.
+**Paused.** Since 2026-12-21 a skill change from a retro finding goes to a draft pull request with a dated measurement, not through this loop ([0008](../../../docs/decisions/0008-skill-changes-by-draft-pr-and-measurement.md)). Report that and stop before the first step, the daily task included. Go on only when the owner asks in this conversation to run the loop for a named finding.
+
+Move one retro finding one step, then stop. `scripts/retro_loop.py` (the runner) owns the queue state, the caps and every refusal. This skill does the agent and eval work a step needs and records the result with the runner. Terms are in `GLOSSARY.md`; the gate is ADR 0005 (`docs/decisions/0005-retro-improvement-loop-gate.md`), which 0008 supersedes as the route for skill changes. The command surfaces are `python3 scripts/retro_loop.py --help` and `python3 <evals>/harness/retro-loop/run.py --help`.
 
 ## Before the step
 
