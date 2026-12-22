@@ -17,7 +17,7 @@ The plan names `finding` (`<N>`), `step`, `owning_skill` (`<skill>`), `attempt`,
 
 ## Steps
 
-The runner's global options go before its command: `python3 scripts/retro_loop.py --gate-script <evals>/harness/retro-loop/gate.py gate <N> --manifest M`. Delegate each agent step with T3's `delegate_task`, setting `target` to the role's entry in the config (`providerInstanceId`, `model`, `options`), `role` to the delegate role named in the step, and `task` to the brief from [references/briefs.md](references/briefs.md). Wait for the completion notice, then read the result with `task_status`. After every agent step, record its cost: `spend <N> --usd X --role <role>`, using the cost `task_status` reports, or 0 with `--note "no metered cost reported"` when it reports none. Eval runs reach the ledger through the runner's `reproduce` and `gate` commands, so they never go through `spend`.
+The runner's global options go before its command: `python3 scripts/retro_loop.py --gate-script <evals>/harness/retro-loop/gate.py gate <N> --manifest M`. Delegate each agent step with T3's `delegate_task`, setting `target` to the role's entry in the config (`providerInstanceId`, `model`, `options`), `role` to the delegate role named in the step, and `task` to the brief from [references/briefs.md](references/briefs.md). Wait for the completion notice, then read the result with `task_status`. After every agent step, record its cost: `spend <N> --usd X --role <role>`, using the cost `task_status` reports, or 0 with `--note "no metered cost reported"` when it reports none. Eval runs reach the ledger through the runner's `reproduce` and `gate` commands. The one exception is a paid run that neither will ever record: `spend <N> --usd X --role eval-unrecorded --run-dir <run directory>`, which counts each directory once.
 
 ### triage
 
@@ -35,7 +35,7 @@ python3 <evals>/harness/retro-loop/run.py reproduce --plan <work>/plan.json \
   --checker <work>/cases/<N>/checker.py --jstack <jstack> --run-root <work>/runs > <work>/report.json
 ```
 
-Exit 0: record `reproduce <N> --manifest <report's manifest>`, then open the experiment record PR for this outcome, whatever it is: [references/pr-pair.md](references/pr-pair.md#1-experiment-record-every-outcome). Exit 3: report the refusal and stop. Exit 1: report `error` and `spent_usd` and stop; running the driver again with the same inputs reuses its saved results, so nothing is paid or recorded twice.
+Exit 0: record `reproduce <N> --manifest <report's manifest>`, then open the experiment record PR for this outcome, whatever it is: [references/pr-pair.md](references/pr-pair.md#1-experiment-record-every-outcome). Exit 3: report the refusal and stop. Exit 1: report `error` and `spent_usd` and stop; running the driver again with the same inputs reuses its saved results, so nothing is paid or recorded twice. When the checker's notes show the same infrastructure failure on every run, record nothing: put the finding on hold and report it.
 
 ### implement
 
@@ -43,6 +43,8 @@ Exit 0: record `reproduce <N> --manifest <report's manifest>`, then open the exp
 2. On attempt 2, first keep attempt 1's candidate: `git branch -m loop/<skill>/<N> loop/<skill>/<N>-attempt-1`.
 3. Delegate the implementer brief (delegate role `implementation`, `isolation: "worktree"`). The brief carries the finding's title and body (no comments) and, on attempt 2, attempt 1's diff. Nothing from the issue comments, `<work>` or jstack-evals goes into it, not even their paths: the implementer works from the finding alone.
 4. Check its result: `loop/<skill>/<N>` exists; `git diff --stat main...loop/<skill>/<N>` touches only `skills/<skill>/`; `git log --format=%B main..loop/<skill>/<N>` has no AI credit. A failed check goes to the owner, with the finding left in progress.
+
+To gate a pull request built outside the loop instead, run `implement <N> --pr <number>`, skip the delegate, point `loop/<skill>/<N>` at that pull request's head, and make the checks in 4. `settle` then follows that pull request.
 
 The gate is the next invocation's step.
 
@@ -81,6 +83,7 @@ End with the finding and step, the runner's `from`, `to` and `outcome`, the spen
 
 - **Enable.** One-time setup: `config.local.json`; the command the run driver uses to start `claude` on this machine, as `$JSTACK_RETRO_CLAUDE` or `<evals>/harness/retro-loop/wrapper.local.json` copied from `wrapper.example.json`; then `python3 scripts/retro_loop.py ensure-labels`. The daily T3 scheduled task is created disabled in the jstack project with the prompt "Use the retro-loop skill to move the next retro finding one step." The owner switches it on with `schedule_task` (its `scheduledTaskId`, `enabled: true`) or in T3's settings.
 - **Pause.** `touch loop.disabled` in `<jstack>`: the runner refuses every step and the run driver stops before its next paid invocation. Delete the file to resume. It is gitignored, so it pauses this machine only.
-- **Run now.** Ask for "the retro loop now for finding N". It is still one step.
+- **Hold one finding.** `hold <N> --reason "..."` stops every step on it until `release <N>`.
+- **Run now.** Ask for "the retro loop now for finding N". It is still one step. A manual run that will take several steps first reads `ledger --finding <N>` and the newest run directory, then claims the finding with `hold <N> --manual --reason "..."` so the daily run skips it, and releases it at the end.
 - **Check-in.** `python3 scripts/retro_loop.py check-in` clears the 300 USD pause for the month.
 - **Take back or return a finding.** Its handoff comment says which labels return it to the loop.
