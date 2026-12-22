@@ -22,9 +22,11 @@ A brief is written from this session, but the thread runs somewhere else: a fres
 | The brief contains | Confirm before launch | When it fails |
 |---|---|---|
 | A statement about existing code or process ("already", "the module has", "a bot approves") | Read the file on the base. | Correct it, or restate it as an instruction. |
+| A decision that depends on what a data store holds | One read-only count taken before launch is in the brief, with its date. In a parallel launch, every brief that depends on it carries the same count. | Say the count is unknown, and have the thread take it before it decides, or ask the owner for it first when it has no access. |
 | A command offered as a check or dry run | Its help or source says it changes nothing. | List it under the stops, with what it changes. |
 | A deliverable, or text in a set format (a doc edit, a record header, a link in a PR) | The project's instruction file and repository checks accept it at the time it lands. | Quote the accepted form. For text about future behaviour, name the event it waits for and where it is kept until then. |
 | Copy to publish, or public claims | Each sentence agrees with every claims and voice document the instruction file names, and each claim is supported by a source the brief allows. | Fix the copy, or list the gap as a stop. |
+| A detail marked private | The ticket, and anything else the thread will link, does not hold it: a tracker integration can copy a ticket's description into a pull request. Whoever opens the pull request reads its comments, bots' included, right after opening it; the brief says so when that is the thread. | Take the detail out of the ticket and pass it only in the brief. On a public tracker the edit history still shows it, so tell the owner. |
 | A check in the done line | It can observe what it is meant to prove: it exercises the change, and it runs at the layer the claim is about. When the branch replaces code that runs today, compare the two and list what each lacks. | Name a check that can, or say what stays unproven. |
 | Findings from an earlier wave | j-evidence has audited them. | Audit first, and cite the audited statements. |
 | Output that another agent or a ticket will use | The brief names the file to write it to. | Name one. |
