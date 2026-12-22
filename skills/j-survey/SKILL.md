@@ -7,7 +7,7 @@ description: Survey the child threads a coordinator launched or took over, or ev
 
 A child's thread status says what its last run did, not whether its work is done: a run cancelled by a host restart can leave a thread settled with an unpushed commit, an open issue and no report. The survey reads each thread's live state and its work, then acts only where the evidence or the owner's answer allows.
 
-j-launch owns the rules this skill applies: reports and settling in its [step 5](../j-launch/SKILL.md), cloud reports, worktree and scratch folder removal in its [Lifecycle](../j-launch/references/lifecycle.md) reference.
+j-launch owns the rules this skill applies: reports and settling in its [Closing](../j-launch/references/closing.md) reference, cloud reports, worktree and scratch folder removal in [Lifecycle](../j-launch/references/lifecycle.md).
 
 ## 1. List the threads
 

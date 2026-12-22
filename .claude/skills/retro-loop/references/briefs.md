@@ -20,7 +20,7 @@ Reply with one JSON object and nothing after it:
 
 ready: a clear owning skill, a reproducible failure, clean text, no duplicate.
 investigate: more evidence or a better case is needed, or the text is not clean.
-dismiss: an opinion rather than a failure, outside jstack, or a duplicate (name it in the reason).
+dismiss: an opinion rather than a failure, a trap of one project that would not recur elsewhere, outside jstack, or a duplicate (name it in the reason).
 ```
 
 ## Eval author

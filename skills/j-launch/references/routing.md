@@ -9,5 +9,5 @@ Usual pairings for a launched thread. These are starting points, not exemptions 
 | An open question: what exists, how to build it, which tool | jstack `j-research` | jstack `j-scope` for the MVP line | none |
 | Reviewing a change, or triaging review comments | jstack `j-review` | none | jstack `j-deliver` |
 | A PR stuck on CI, conflicts or review threads | jstack `j-deliver` | jstack `j-review` in triage mode | none |
-| Writing or reworking a skill or agent instructions | mattpocock `writing-for-agents` | jstack `j-skill-audit` | jstack `j-deliver` |
+| Writing or reworking a skill or agent instructions | mattpocock `writing-for-agents` | none | jstack `j-deliver` |
 | Checking whether work is complete or a claim holds | jstack `j-evidence` | jstack `j-research` for open points | none |

@@ -9,7 +9,7 @@ The bounded review a launched thread performs at its end, comparing the skills i
 _Avoid_: Retro report, postmortem
 
 **Retro finding**:
-A sanitized public issue recording one concrete failure, repeated friction, missed check or workflow conflict seen in a retrospective, naming the skill that owns the fix.
+A sanitized public issue recording one concrete failure, repeated friction, missed check or workflow conflict seen in a retrospective, that cost real rework and would recur on a different task, naming the skill that owns the fix.
 _Avoid_: Candidate, improvement, ticket
 
 **Owning skill**:
