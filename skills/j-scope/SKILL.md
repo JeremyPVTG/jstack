@@ -13,7 +13,7 @@ An honest brief: options with what each gives, costs, and risks, ideally from j-
 
 ## Question the user
 
-Ask one decision at a time with the host's structured question tool (`AskUserQuestion` in Claude Code); otherwise ask in chat with numbered options. Each question:
+Ask with the host's structured question tool (`AskUserQuestion` in Claude Code); otherwise ask in chat with numbered options. Put independent decisions together in one round, up to the tool's limit; a decision that depends on another's answer waits for the next round. Each question:
 
 - is a decision only the user can make (goals, budget, risk, taste); settle facts yourself from the brief or code;
 - offers 2 to 4 options, recommended first, each saying what it costs and what you give up;
