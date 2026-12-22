@@ -87,3 +87,14 @@ Measure by 2027-01-31, from that period's transcripts and pull requests:
 - **Filing bar:** at most five new findings a week, and at least half accepted at triage. Otherwise tighten it again.
 - **Rewritten checks:** new findings about something a brief named that the thread could not use, or a sibling's input that was missed. More than three in the period: the rules are not being applied, so move the failing one into SKILL.md step 3.
 - **No-approval list:** no launched thread took a step its brief listed as a stop. One that did: narrow the list.
+
+### Backlog rules batch
+
+The open retro findings were triaged: 28 issues, of which 20 became 12 rules in three pull requests and 8 were closed. Skill changes now go to a draft pull request with a dated plan instead of the frozen-case gate ([0008](decisions/0008-skill-changes-by-draft-pr-and-measurement.md)). This pull request holds three of the rules: j-evidence opens a quote's or claim's source before the owner sees it, j-scope asks independent decisions in one round, and j-research says when git cannot run on the vault checkout and hands the sync command to the launcher. Package checks passed; no behavioural improvement is claimed. Size: each of the three skills grows by at most 500 bytes (j-evidence SKILL.md 1195 to 1485, j-scope SKILL.md 3033 to 3153, j-research references 7227 to 7631).
+
+Measure by 2027-01-31, from that period's pull requests and transcripts:
+
+- **j-build review:** defects of the replay, rerun or overlapping-run kind that a pull request bot or a person found after a CLEAN verdict; and defects brought in by a fix that CLEAN covered. Two or more of either kind: rewrite that rule.
+- **j-build proof:** reports without a working link to the proof, on hosts with an artifact viewer. More than one in ten: move the rule to the every-run list.
+- **j-deliver:** fix rounds started before every reviewer bot had finished, merges onto a base that had moved unread, and tickets closed by a merge against the brief. Any merge or ticket case, or three early fix rounds: rewrite that rule.
+- **All 12 rules:** a new finding that repeats one of the 20 issues means the rule was not applied. Two on the same rule: rewrite it or move it. No sign that a rule was ever used: propose cutting it.
