@@ -5,23 +5,28 @@ export const meta = {
   phases: [
     { title: 'Review', detail: 'correctness, repo rules, tests' },
     { title: 'Merge', detail: 'group findings by root cause' },
+    { title: 'Probe', detail: 'the heavy runs reviewers asked for, one at a time' },
     { title: 'Verify', detail: 'one independent refuter per merged finding' },
     { title: 'Fix', detail: 'apply confirmed findings and re-run the checks' },
-    { title: 'Confirm', detail: 'a fresh reviewer on a fix that added or replaced a mechanism' },
+    { title: 'Confirm', detail: 'a fresh reviewer on a fix that added or replaced a mechanism, or changed other instances of the same kind' },
   ],
 }
 
-// args: { goal: string, base: string, buildFile?: string, size?: 'small', checks?: string[], questions?: string[] }
+// args: { goal: string, base: string, buildFile?: string, size?: 'small', results?: string, checks?: string[], questions?: string[] }
 // size 'small' runs one reviewer that covers all three lenses; anything else runs one reviewer per lens.
 // goal is one neutral sentence; base, buildFile and checks come from the repository's build file; questions are the
 // repository review checklist's checkable rules, one question each, for the correctness and tests reviewers.
+// results is the path of the saved output of the build's own checks. Reviewers start no heavy run: they return a probe with a finding,
+// and one agent runs the probes one at a time before the refuters start. A finding whose probe did not run cannot be refuted.
 // Fails closed: CLEAN only when every lens ran on a non-empty change and every finding was refuted or fixed; when something was fixed,
-// every check must pass afterwards and every fix that added or replaced a mechanism must pass a fresh confirm pass (no answer counts
+// every check must pass afterwards and every fix that added or replaced a mechanism, or changed other instances of the same kind,
+// must pass a fresh confirm pass (no answer counts
 // as one that did). With nothing fixed the code is unchanged, and j-build's Verify stage runs the checks.
 const goal = (args && args.goal) || 'the change on this branch'
 const base = (args && args.base) || 'origin/main'
 const checks = (args && args.checks) || []
 const questions = (args && args.questions) || []
+const results = (args && args.results) || ''
 const buildFile = (args && args.buildFile) || 'the build file AGENTS.md (or CLAUDE.md) names for building'
 
 const FINDINGS = {
@@ -38,6 +43,7 @@ const FINDINGS = {
           severity: { type: 'string', enum: ['high', 'medium', 'low'] },
           claim: { type: 'string' },
           failure: { type: 'string' },
+          probe: { type: 'string' },
         },
         required: ['file', 'severity', 'claim', 'failure'],
       },
@@ -65,6 +71,21 @@ const GROUPS = {
   required: ['groups'],
 }
 
+const PROBES = {
+  type: 'object',
+  properties: {
+    probes: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { probe: { type: 'integer' }, ran: { type: 'boolean' }, output: { type: 'string' } },
+        required: ['probe', 'ran', 'output'],
+      },
+    },
+  },
+  required: ['probes'],
+}
+
 const VERDICT = {
   type: 'object',
   properties: { refuted: { type: 'boolean' }, reason: { type: 'string' } },
@@ -88,8 +109,8 @@ const FIXED = {
       type: 'array',
       items: {
         type: 'object',
-        properties: { finding: { type: 'integer' }, newMechanism: { type: 'boolean' } },
-        required: ['finding', 'newMechanism'],
+        properties: { finding: { type: 'integer' }, newMechanism: { type: 'boolean' }, kind: { type: 'string' }, checked: { type: 'string' } },
+        required: ['finding', 'newMechanism', 'kind', 'checked'],
       },
     },
     notFixed: { type: 'array', items: { type: 'string' } },
@@ -106,8 +127,11 @@ const FIXED = {
 }
 
 const skill = (mode) => `Load the j-review skill and follow it in ${mode} mode. The repository's build file is ${buildFile}; read it.`
-const readOnly = 'Other reviewers are reading this checkout at the same time, so edit nothing in it. To test by changing code, work in your own copy outside it.'
-const scope = `${skill('assess')}\n\nThe change under review, in the current directory: \`git diff ${base}...HEAD\` (committed), \`git diff HEAD\` (staged and unstaged), and every untracked file \`git status --short\` lists (read those directly; plain git diff skips them). Its goal: ${goal}. Read the changed files and whatever they call. Report only defects with a concrete failure path; no style or formatting notes. In \`changedFiles\`, list every path those commands show as changed, and leave it empty when they show none. Return an empty findings list when you find nothing real.\n\n${readOnly}`
+const ownProcesses = 'Other builds may be running on this machine. Stop only processes you started, by the process id you recorded or the port you chose, never by name with pkill or killall.'
+const readOnly = `Other reviewers are reading this checkout at the same time, so edit nothing in it. To test by changing code, work in your own copy outside it. Start no heavy run: no test suite, build, end-to-end or browser run. ${ownProcesses}`
+const savedResults = results ? ` The output of the build's own checks is saved at ${results}; read it instead of running them again.` : ''
+const askProbe = 'When a finding needs a heavy run to settle it, report the finding and put the probe in `probe`: the exact command, any code change it needs, and what each outcome would show. It is run for you afterwards.'
+const scope = `${skill('assess')}\n\nThe change under review, in the current directory: \`git diff ${base}...HEAD\` (committed), \`git diff HEAD\` (staged and unstaged), and every untracked file \`git status --short\` lists (read those directly; plain git diff skips them). Its goal: ${goal}. Read the changed files and whatever they call. Report only defects with a concrete failure path; no style or formatting notes. In \`changedFiles\`, list every path those commands show as changed, and leave it empty when they show none. Return an empty findings list when you find nothing real.\n\n${readOnly}${savedResults} ${askProbe}`
 
 const asks = questions.length
   ? `\n\nAnswer each of these questions, taken from the repository's review checklist, about the change, and report every breach as a finding:\n${questions.map((q, i) => `${i + 1}. ${q}`).join('\n')}`
@@ -160,13 +184,28 @@ if (all.length > 1) {
 if (all.length > merged.length) log(`${all.length} findings merged into ${merged.length} by root cause.`)
 merged.sort((a, b) => order[a.severity] - order[b.severity])
 
+// One agent runs every probe in turn, so the review never has two heavy runs going.
+const probes = merged.flatMap((f, i) => f.members.filter((m) => all[m].probe).map((m) => ({ finding: i, text: all[m].probe })))
+let probeResults = []
+if (probes.length) {
+  phase('Probe')
+  const probed = await agent(
+    `Reviewers of the change in the current directory asked for the runs below. Run them strictly one at a time, each to its end before the next starts, and never in parallel or in the background together. Edit nothing in this checkout: a probe that needs a code change runs in your own copy outside it. ${ownProcesses} Read each command's exit status; do not pipe output through tail or head without set -o pipefail. For each probe return its number, \`ran\` (false when it could not run or did not finish) and, in \`output\`, the exit status and the lines that answer it. Report what happened; do not judge the finding.\n\n${probes.map((p, i) => `${i + 1}. ${p.text}`).join('\n')}`,
+    { label: 'probe', phase: 'Probe', schema: PROBES },
+  )
+  probeResults = probed ? probed.probes : []
+}
+const probesOf = (i) => probes.map((p, n) => ({ ...p, result: probeResults.find((r) => r.probe === n + 1 && r.ran) })).filter((p) => p.finding === i)
+const probeText = (i) => probesOf(i).map((p) => `\n\nProbe: ${p.text}\n${p.result ? `Output: ${p.result.output}` : 'It did not run.'}`).join('')
+
 phase('Verify')
 const judged = await parallel(
   merged.map((f, i) => () =>
     agent(
-      `${skill('confirm')}\n\nTry to refute this review finding about the change in the current directory (diff against ${base}). Read the code yourself. Set refuted=true unless you can trace the failure path in the code; also refute it if it is already handled or lies outside the change. ${readOnly}\n\nFinding (${f.severity}) at ${f.file}:${f.line || '?'}: ${f.claim}\nClaimed failure: ${f.failure}`,
+      `${skill('confirm')}\n\nTry to refute this review finding about the change in the current directory (diff against ${base}). Read the code yourself. Set refuted=true unless you can trace the failure path in the code; also refute it if it is already handled or lies outside the change. ${readOnly}${savedResults}\n\nFinding (${f.severity}) at ${f.file}:${f.line || '?'}: ${f.claim}\nClaimed failure: ${f.failure}${probeText(i)}`,
       { label: `verify:${i + 1}`, phase: 'Verify', schema: VERDICT },
-    ).then((v) => (v ? { ...f, verdict: v } : null)),
+      // Refuting a finding whose probe did not run would drop it unchecked, so it counts as no verdict.
+    ).then((v) => (v && !(v.refuted && probesOf(i).some((p) => !p.result)) ? { ...f, verdict: v } : null)),
   ),
 )
 const decided = merged.map((f, i) => judged[i] || { ...f, verdict: null })
@@ -182,7 +221,7 @@ if (confirmed.length === 0) {
 phase('Fix')
 const checkLines = checks.length ? checks.map((c) => `- ${c}`).join('\n') : '- (none given: run the tests for the files you change, one suite at a time)'
 const fix = await agent(
-  `${skill('fix')}\n\nFix these confirmed review findings in the current directory, with the smallest change each, and add or adjust a test for each where practical. For each finding you fixed, put an entry in \`fixed\` with its number and \`newMechanism\`: true when the fix added or replaced a mechanism, false when it only changed the lines the finding cited. Put any you could not fix in \`notFixed\` with the reason. Do not commit or push. Follow the build file's rules for where and how to run checks.\n\nFindings:\n${confirmed.map((f, i) => describe(f, i + 1)).join('\n')}\n\nThen run these checks and report each result with the last lines of its output, using the exact command text below. Read each command's exit status; do not pipe output through tail or head without set -o pipefail:\n${checkLines}`,
+  `${skill('fix')}\n\nFix these confirmed review findings in the current directory, with the smallest change each, and add or adjust a test for each where practical. For each finding, name its kind of bug, check the rest of the change for the same kind, and fix every instance you can prove. ${ownProcesses} For each finding you fixed, put an entry in \`fixed\` with its number, \`kind\`, \`checked\` (where else you looked for that kind and what you found) and \`newMechanism\`: true when the fix added or replaced a mechanism or changed another instance of the same kind, false when it only changed the lines the finding cited. Put any you could not fix in \`notFixed\` with the reason. Do not commit or push. Follow the build file's rules for where and how to run checks.\n\nFindings:\n${confirmed.map((f, i) => describe(f, i + 1)).join('\n')}\n\nThen run these checks, one at a time, and report each result with the last lines of its output, using the exact command text below. Read each command's exit status; do not pipe output through tail or head without set -o pipefail:\n${checkLines}`,
   { label: 'fix', phase: 'Fix', schema: FIXED },
 )
 // Every requested check needs a passing result; with none requested, at least one check must have run and passed.
@@ -191,7 +230,8 @@ const checksPass = ran.length > 0 && ran.every((c) => c.passed) &&
   checks.every((cmd) => ran.some((c) => c.command.trim() === cmd.trim() && c.passed))
 const fixedNumbers = fix ? fix.fixed.map((f) => f.finding) : []
 const allFixed = Boolean(fix) && confirmed.every((_, i) => fixedNumbers.includes(i + 1)) && fix.notFixed.length === 0
-// A fix that added or replaced a mechanism is itself unreviewed code. No answer counts as one that did.
+// A fix that added or replaced a mechanism, or changed other instances of the same kind, is itself unreviewed code.
+// No answer counts as one that did.
 const mechanismFixes = fix ? fix.fixed.filter((f) => f.newMechanism !== false).map((f) => f.finding) : []
 if (!allFixed || !checksPass) return { verdict: 'FINDINGS', failedLenses, confirmed, refuted, unverified, fix, confirmedFix: null }
 if (!mechanismFixes.length) {
@@ -200,7 +240,7 @@ if (!mechanismFixes.length) {
 
 phase('Confirm')
 const confirmedFix = await agent(
-  `${skill('confirm')}\n\nA reviewer's findings on this change have just been fixed in the current directory, and the fix for finding(s) ${mechanismFixes.join(', ')} added or replaced a mechanism rather than only changing the lines the finding cited. Read that fix itself (\`git diff HEAD\` and \`git diff ${base}...HEAD\`, plus every untracked file \`git status --short\` lists) and answer both questions. Set \`resolved\` true only when each finding below is genuinely resolved by the fix. In \`newDefects\`, list every new defect the fix brings, with its failure path; an empty list is a valid answer. ${readOnly}\n\nFindings the fix claims to resolve:\n${confirmed.map((f, i) => describe(f, i + 1)).join('\n')}`,
+  `${skill('confirm')}\n\nA reviewer's findings on this change have just been fixed in the current directory, and the fix for finding(s) ${mechanismFixes.join(', ')} added or replaced a mechanism, or changed other instances of the same kind, rather than only changing the lines the finding cited. Read that fix itself (\`git diff HEAD\` and \`git diff ${base}...HEAD\`, plus every untracked file \`git status --short\` lists) and answer both questions. Set \`resolved\` true only when each finding below is genuinely resolved by the fix. In \`newDefects\`, list every new defect the fix brings, with its failure path; an empty list is a valid answer. ${readOnly} The requested checks were run after the fix and passed. A doubt that only a heavy run can settle goes in \`newDefects\` with the command that would settle it.\n\nFindings the fix claims to resolve:\n${confirmed.map((f, i) => describe(f, i + 1)).join('\n')}`,
   { label: 'confirm-fix', phase: 'Confirm', schema: CONFIRMED_FIX },
 )
 if (!confirmedFix) log('The confirm pass on the fix returned nothing. The verdict cannot be CLEAN.')

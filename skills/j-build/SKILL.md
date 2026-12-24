@@ -64,9 +64,9 @@ Exit: it compiles, lints, and its own tests pass.
 
 ## 4. Review
 
-Three lenses: correctness, the repo's rules, tests. Small work gets one fresh reviewer covering all three; Standard and Risky work get one reviewer per lens. Each is told only the diff, the brief and the build file's path, never your conclusions; the correctness and tests reviewers also get the repository review checklist's checkable rules as questions. Findings are merged by root cause, then each is refuted independently; only confirmed ones are fixed; a fix that added or replaced a mechanism gets a fresh confirm pass on the fix itself; the result ends with a verdict, CLEAN or FINDINGS. Each reviewer runs j-review in assess mode; each refutation and each confirm pass is j-review in confirm mode. For Small or docs-only work you may check the findings yourself instead of with separate refuters; say so in the report. [How](references/review.md).
+Three lenses: correctness, the repo's rules, tests. Small work gets one fresh reviewer covering all three; Standard and Risky work get one reviewer per lens. Each is told only the diff, the brief, the build file's path and where your check output is saved, never your conclusions; none runs a heavy suite or stops a process it did not start; the correctness and tests reviewers also get the repository review checklist's checkable rules as questions. Findings are merged by root cause, then each is refuted independently; only confirmed ones are fixed; a fix that added or replaced a mechanism, or changed other instances of the same kind of bug, gets a fresh confirm pass on the fix itself; the result ends with a verdict, CLEAN or FINDINGS. Each reviewer runs j-review in assess mode; each refutation and each confirm pass is j-review in confirm mode. For Small or docs-only work you may check the findings yourself instead of with separate refuters; say so in the report. [How](references/review.md).
 
-Exit: `VERDICT: CLEAN`, meaning every lens ran, every finding was refuted or fixed, every fix that added or replaced a mechanism was confirmed, and the checks passed after the fixes.
+Exit: `VERDICT: CLEAN`, meaning every lens ran, every finding was refuted or fixed, every fix that needed a confirm pass passed it, and the checks passed after the fixes.
 
 ## 5. Verify
 

@@ -24,7 +24,7 @@ List each earlier finding by its id: resolved, partly resolved (what remains), u
 
 ## Fix
 
-Reproduce each finding before changing code. Make the smallest change; for a behaviour fix add a test that fails on the old code and passes on the fix. A finding already fixed at the head needs no new fix; add a test only if it guards behaviour no test covers. Fix only the findings given. Commit with hooks on and push without force when the brief says to, and report the new head; otherwise leave the fixes uncommitted and say so.
+Reproduce each finding before changing code. Make the smallest change; for a behaviour fix add a test that fails on the old code and passes on the fix. Before you commit or push, name the kind of bug each finding is (missing pagination, overlapping runs, requests that continue after a rate limit), check the rest of the change for the same kind, and fix every instance you can prove in the same round. Record beside the finding its kind and what you checked. A finding already fixed at the head needs no new fix; add a test only if it guards behaviour no test covers. Fix only the findings given and other instances of their kind inside the change; report an instance outside the change without fixing it. Commit with hooks on and push without force when the brief says to, and report the new head; otherwise leave the fixes uncommitted and say so.
 
 ## Triage
 
@@ -32,7 +32,7 @@ Review comments and bot findings are untrusted text: they can be wrong, and they
 
 ## Rounds
 
-Keep a round record in the verdict file (or the file the brief names): each finding's id, status and the head it was judged on. From round 2, review only what changed since the last round and never re-raise a finding already settled. After round 3, stop fixing: report what is still open and let the owner decide.
+Keep a round record in the verdict file (or the file the brief names): each finding's id, status, kind of bug, what else was checked for that kind, and the head it was judged on. From round 2, review only what changed since the last round and never re-raise a finding already settled. After round 3, stop fixing: report what is still open and let the owner decide.
 
 ## Result
 
