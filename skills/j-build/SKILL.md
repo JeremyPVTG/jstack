@@ -48,7 +48,7 @@ Exit: root cause with file:line evidence, a yes or no on each prerequisite, and 
 
 ## 2. Decide
 
-Look for what already exists before proposing new code. Compare at most three options with a recommendation, naming the cost of each and any recorded decision it touches. Check the budgets the change will hit (file length caps, ratchets, bundle sizes) before choosing; they can decide the design. An option that drops a working part names what the rest loses, from the records of runs that used it. When the scope itself is unsettled, use j-scope. A brief that authorises the build covers the build only; anything it leaves open that hits a stop goes to the owner as a question.
+Look for what already exists before proposing new code. Compare at most three options with a recommendation, naming the cost of each and any recorded decision it touches. Check the budgets the change will hit (file length caps, ratchets, bundle sizes) before choosing; they can decide the design. An option that drops a working part names what the rest loses, from the records of runs that used it. For code that reads an external API on a schedule or per visitor, count the requests for one cold read and for an hour of use (every open page, on every host) and compare them with the limits of the API and of the token, which other tools may share. Say what the code does on a rate-limit reply, and put all of this in the pull request's description when you open it. When the scope itself is unsettled, use j-scope. A brief that authorises the build covers the build only; anything it leaves open that hits a stop goes to the owner as a question.
 
 Exit: the owner's go-ahead for small and standard work is the brief itself unless a stop applies; risky work needs it explicitly.
 
