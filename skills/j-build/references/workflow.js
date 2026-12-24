@@ -17,7 +17,8 @@ export const meta = {
 // goal is one neutral sentence; base, buildFile and checks come from the repository's build file; questions are the
 // repository review checklist's checkable rules, one question each, for the correctness and tests reviewers.
 // results is the path of the saved output of the build's own checks. Reviewers start no heavy run: they return a probe with a finding,
-// and one agent runs the probes one at a time before the refuters start. A finding whose probe did not run cannot be refuted.
+// and one agent runs the probes one at a time before the refuters start. A finding whose probe did not run cannot be refuted, nor can
+// one whose refuter asks for a run of its own (needsRun).
 // Fails closed: CLEAN only when every lens ran on a non-empty change and every finding was refuted or fixed; when something was fixed,
 // every check must pass afterwards and every fix that added or replaced a mechanism, or changed other instances of the same kind,
 // must pass a fresh confirm pass (no answer counts
@@ -88,7 +89,7 @@ const PROBES = {
 
 const VERDICT = {
   type: 'object',
-  properties: { refuted: { type: 'boolean' }, reason: { type: 'string' } },
+  properties: { refuted: { type: 'boolean' }, reason: { type: 'string' }, needsRun: { type: 'string' } },
   required: ['refuted', 'reason'],
 }
 
@@ -202,10 +203,14 @@ phase('Verify')
 const judged = await parallel(
   merged.map((f, i) => () =>
     agent(
-      `${skill('confirm')}\n\nTry to refute this review finding about the change in the current directory (diff against ${base}). Read the code yourself. Set refuted=true unless you can trace the failure path in the code; also refute it if it is already handled or lies outside the change. ${readOnly}${savedResults}\n\nFinding (${f.severity}) at ${f.file}:${f.line || '?'}: ${f.claim}\nClaimed failure: ${f.failure}${probeText(i)}`,
+      `${skill('confirm')}\n\nTry to refute this review finding about the change in the current directory (diff against ${base}). Read the code yourself. Set refuted=true unless you can trace the failure path in the code; also refute it if it is already handled or lies outside the change. When only a heavy run could settle it, do not guess: put the exact command in \`needsRun\`, and leave \`needsRun\` out otherwise. ${readOnly}${savedResults}\n\nFinding (${f.severity}) at ${f.file}:${f.line || '?'}: ${f.claim}\nClaimed failure: ${f.failure}${probeText(i)}`,
       { label: `verify:${i + 1}`, phase: 'Verify', schema: VERDICT },
-      // Refuting a finding whose probe did not run would drop it unchecked, so it counts as no verdict.
-    ).then((v) => (v && !(v.refuted && probesOf(i).some((p) => !p.result)) ? { ...f, verdict: v } : null)),
+      // Refuting a finding that still needs a run would drop it unchecked, so it counts as no verdict.
+    ).then((v) => {
+      if (!v) return null
+      const unsettled = v.refuted && (v.needsRun || probesOf(i).some((p) => !p.result))
+      return unsettled ? { ...f, verdict: null, needsRun: v.needsRun || null } : { ...f, verdict: v }
+    }),
   ),
 )
 const decided = merged.map((f, i) => judged[i] || { ...f, verdict: null })

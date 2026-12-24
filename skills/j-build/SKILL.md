@@ -16,7 +16,7 @@ Every run, at every size:
 
 ## Size the task
 
-- **Small:** one clear change whose cause is already known, no money, data, auth or gated files. Build, review, verify, publish if the brief asks for a PR, report.
+- **Small:** one clear change whose cause is already known, no money, data, auth or gated files, and no code that reads an external API on a schedule or per visitor (section 2 counts its requests). Build, review, verify, publish if the brief asks for a PR, report.
 - **Standard:** everything else. All stages.
 - **Risky:** touches money, user data, auth, secrets, migrations, or files the build file marks as gated. All stages; ask before building.
 

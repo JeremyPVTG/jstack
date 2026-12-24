@@ -33,6 +33,10 @@ const fixOne = (newMechanism, checks = [{ command: 'npm test', passed: true }]) 
   ({ fixed: [newMechanism === undefined ? { finding: 1 } : { finding: 1, newMechanism }], notFixed: [], checks })
 const oneConfirmed = { 'review:tests': { findings: [F('a')] }, verify: confirm }
 const probed = { 'review:tests': { findings: [{ ...F('a'), probe: 'npm test -- a' }] } }
+const mergedProbes = {
+  'review:tests': { findings: [{ ...F('a'), probe: 'run-a' }, { ...F('b'), probe: 'run-b' }] },
+  merge: { groups: [{ members: [0, 1], representative: 0, rootCause: 'r' }] },
+}
 const ranProbe = (ran) => ({ probes: [{ probe: 1, ran, output: 'exit 1' }] })
 const passed = { resolved: true, newDefects: [] }
 
@@ -51,6 +55,9 @@ const cases = {
   'probe did not run, finding refuted': [{}, { ...probed, probe: ranProbe(false) }, 'FINDINGS'],
   'the probe agent returned nothing': [{}, { ...probed, probe: null }, 'FINDINGS'],
   'probe did not run, finding confirmed from the code and fixed': [{}, { ...probed, probe: null, verify: confirm, fix: fixOne(false) }, 'CLEAN'],
+  'the refuter asks for a run': [{}, { ...oneConfirmed, verify: () => ({ refuted: true, reason: '', needsRun: 'npm test' }) }, 'FINDINGS'],
+  'one of two probes in a merged group ran': [{}, { ...mergedProbes, probe: { probes: [{ probe: 1, ran: true, output: 'exit 0' }, { probe: 2, ran: false, output: '' }] } }, 'FINDINGS'],
+  'both probes in a merged group ran': [{}, { ...mergedProbes, probe: { probes: [{ probe: 1, ran: true, output: 'exit 0' }, { probe: 2, ran: true, output: 'exit 0' }] } }, 'CLEAN'],
   'confirmed and fixed, check passed': [{ checks: ['npm test'] }, { ...oneConfirmed, fix: fixOne(false) }, 'CLEAN'],
   'a requested check is missing': [{ checks: ['npm test', 'ruff check'] }, { ...oneConfirmed, fix: fixOne(false) }, 'FINDINGS'],
   'no checks ran after a fix': [{}, { ...oneConfirmed, fix: fixOne(false, []) }, 'FINDINGS'],
@@ -122,13 +129,21 @@ const twoProbes = {
 }
 const twoProbesAgent = stub(twoProbes)
 await run({ results: '/tmp/checks.log' }, (prompt, opts) => {
-  calls.push({ label: opts.label, prompt })
+  calls.push({ label: opts.label, prompt, schema: opts.schema })
   return twoProbesAgent(prompt, opts)
 })
 const promptOf = (label) => calls.find((c) => c.label === label).prompt
 expect('one probe agent runs both probes', calls.filter((c) => c.label === 'probe').length === 1 && ['1. run-a', '2. run-c'].every((t) => promptOf('probe').includes(t)))
 expect('each probe output reaches only its own refuter', promptOf('verify:1').includes('out-a') && !promptOf('verify:1').includes('out-c') && !promptOf('verify:2').includes('Probe:') && promptOf('verify:3').includes('out-c'))
 expect('every agent but merge is told to stop only its own processes', calls.every((c) => c.label === 'merge' || c.prompt.includes('Stop only processes you started')))
+const reviewing = calls.filter((c) => /^(review|verify|confirm-fix)/.test(c.label))
+expect('reviewers, refuters and the confirm pass start no heavy run', reviewing.length === 7 && reviewing.every((c) => c.prompt.includes('Start no heavy run')))
+expect('reviewers can return a probe', calls.filter((c) => c.label.startsWith('review:')).every((c) => c.prompt.includes('put the probe in `probe`') && c.schema.properties.findings.items.properties.probe))
+expect('a refuter can ask for a run', reviewing.filter((c) => c.label.startsWith('verify:')).every((c) => c.prompt.includes('`needsRun`') && c.schema.properties.needsRun))
+expect('probes run one at a time', promptOf('probe').includes('strictly one at a time'))
+const fixEntry = calls.find((c) => c.label === 'fix').schema.properties.fixed.items
+expect('each fix must record its kind and what was checked', ['kind', 'checked'].every((k) => fixEntry.required.includes(k)))
+expect('changing another instance of the kind counts as a new mechanism', promptOf('fix').includes('or changed another instance of the same kind'))
 expect('reviewers get the saved check output', calls.filter((c) => c.label.startsWith('review:')).every((c) => c.prompt.includes('/tmp/checks.log')))
 expect('the fixer checks the rest of the change for the same kind', promptOf('fix').includes('check the rest of the change for the same kind'))
 process.exit(failures ? 1 : 0)
