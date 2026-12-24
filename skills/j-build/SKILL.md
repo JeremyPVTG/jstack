@@ -16,7 +16,7 @@ Every run, at every size:
 
 ## Size the task
 
-- **Small:** one clear change whose cause is already known, no money, data, auth or gated files. Build, review, verify, publish if the brief asks for a PR, report.
+- **Small:** one clear change whose cause is already known, no money, data, auth or gated files, and no code that reads an external API on a schedule or per visitor (section 2 counts its requests). Build, review, verify, publish if the brief asks for a PR, report.
 - **Standard:** everything else. All stages.
 - **Risky:** touches money, user data, auth, secrets, migrations, or files the build file marks as gated. All stages; ask before building.
 
@@ -48,7 +48,7 @@ Exit: root cause with file:line evidence, a yes or no on each prerequisite, and 
 
 ## 2. Decide
 
-Look for what already exists before proposing new code. Compare at most three options with a recommendation, naming the cost of each and any recorded decision it touches. Check the budgets the change will hit (file length caps, ratchets, bundle sizes) before choosing; they can decide the design. An option that drops a working part names what the rest loses, from the records of runs that used it. When the scope itself is unsettled, use j-scope. A brief that authorises the build covers the build only; anything it leaves open that hits a stop goes to the owner as a question.
+Look for what already exists before proposing new code. Compare at most three options with a recommendation, naming the cost of each and any recorded decision it touches. Check the budgets the change will hit (file length caps, ratchets, bundle sizes) before choosing; they can decide the design. An option that drops a working part names what the rest loses, from the records of runs that used it. For code that reads an external API on a schedule or per visitor, count the requests for one cold read and for an hour of use (every open page, on every host) and compare them with the limits of the API and of the token, which other tools may share. Say what the code does on a rate-limit reply, and put all of this in the pull request's description when you open it. When the scope itself is unsettled, use j-scope. A brief that authorises the build covers the build only; anything it leaves open that hits a stop goes to the owner as a question.
 
 Exit: the owner's go-ahead for small and standard work is the brief itself unless a stop applies; risky work needs it explicitly.
 
@@ -64,9 +64,9 @@ Exit: it compiles, lints, and its own tests pass.
 
 ## 4. Review
 
-Three lenses: correctness, the repo's rules, tests. Small work gets one fresh reviewer covering all three; Standard and Risky work get one reviewer per lens. Each is told only the diff, the brief and the build file's path, never your conclusions; the correctness and tests reviewers also get the repository review checklist's checkable rules as questions. Findings are merged by root cause, then each is refuted independently; only confirmed ones are fixed; a fix that added or replaced a mechanism gets a fresh confirm pass on the fix itself; the result ends with a verdict, CLEAN or FINDINGS. Each reviewer runs j-review in assess mode; each refutation and each confirm pass is j-review in confirm mode. For Small or docs-only work you may check the findings yourself instead of with separate refuters; say so in the report. [How](references/review.md).
+Three lenses: correctness, the repo's rules, tests. Small work gets one fresh reviewer covering all three; Standard and Risky work get one reviewer per lens. Each is told only the diff, the brief, the build file's path and where your check output is saved, never your conclusions; none runs a heavy suite or stops a process it did not start; the correctness and tests reviewers also get the repository review checklist's checkable rules as questions. Findings are merged by root cause, then each is refuted independently; only confirmed ones are fixed; a fix that added or replaced a mechanism, or changed other instances of the same kind of bug, gets a fresh confirm pass on the fix itself; the result ends with a verdict, CLEAN or FINDINGS. Each reviewer runs j-review in assess mode; each refutation and each confirm pass is j-review in confirm mode. For Small or docs-only work you may check the findings yourself instead of with separate refuters; say so in the report. [How](references/review.md).
 
-Exit: `VERDICT: CLEAN`, meaning every lens ran, every finding was refuted or fixed, every fix that added or replaced a mechanism was confirmed, and the checks passed after the fixes.
+Exit: `VERDICT: CLEAN`, meaning every lens ran, every finding was refuted or fixed, every fix that needed a confirm pass passed it, and the checks passed after the fixes.
 
 ## 5. Verify
 

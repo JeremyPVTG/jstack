@@ -10,7 +10,7 @@ Pick the job: **publish**, **watch** an open PR, **fix CI**, **readiness**, or *
 Every run:
 
 1. `git fetch origin` first, then pin the PR, branch, base and head commit. Everything you report is about that head; results for an older head do not count.
-2. Never force-push, rebase someone else's branch, push with hooks skipped, or approve your own change. Merge or mark ready only with the owner's say-so for this change or a standing go the owner or build file records.
+2. Never force-push, rebase someone else's branch, push with hooks skipped, or approve your own change. Merge or mark ready only with the owner's say-so for this change or a standing go the owner or build file records. Before you ask for it, [check the base](#merge).
 3. Never turn a check green by weakening it (baselines, budgets, workflows, test edits, widened types). Flag it as a decision for the owner.
 4. A review verdict covers one head. The owner's authorization stays valid within its stated scope unless the build file requires a fresh approval per head; when it does, batch every fix you know about into one push so the owner approves once.
 
@@ -37,9 +37,11 @@ Read the failing job's log for this head and quote the error. Classify it first 
 
 ## Readiness
 
-Ready means, at the current head: no merge conflicts (`gh pr view <n> --json mergeable,mergeStateStatus`), and when the branch is behind a base that touched the same files, a trial merge in your own checkout is clean; the branch is current with the base if the build file requires it; every required check passes; the review the build file requires covers this head (a verdict on an older head counts only if the diff since is empty); no unresolved thread the build file treats as blocking; every required approval covers this head, including reviewers a ruleset requires for particular paths; and where the build file requires independent verification, a fresh agent that did not write the change has driven the repo's verify skill on this head and reported a pass, which counts only while the head's patch-id (`git diff origin/<base>...<head> | git patch-id --stable`) matches, as in pstack's [Shipping playbook](https://github.com/cursor/plugins/blob/6b0300214a09fd6029cfb7077043125758cd1fd2/pstack/skills/poteto-mode/playbooks/shipping.md). A green check list or an approving bot is not a verdict by itself.
+Ready means, at the current head: no merge conflicts (`gh pr view <n> --json mergeable,mergeStateStatus`), and when the branch is behind a base that touched the same files, a trial merge in your own checkout is clean; the branch is current with the base if the build file requires it; every required check passes, or fails only as the owner's go under Merge allows; the review the build file requires covers this head (a verdict on an older head counts only if the diff since is empty); no unresolved thread the build file treats as blocking; every required approval covers this head, including reviewers a ruleset requires for particular paths; and where the build file requires independent verification, a fresh agent that did not write the change has driven the repo's verify skill on this head and reported a pass, which counts only while the head's patch-id (`git diff origin/<base>...<head> | git patch-id --stable`) matches, as in pstack's [Shipping playbook](https://github.com/cursor/plugins/blob/6b0300214a09fd6029cfb7077043125758cd1fd2/pstack/skills/poteto-mode/playbooks/shipping.md). A green check list or an approving bot is not a verdict by itself.
 
 ## Merge
+
+**Before asking for the go,** including a go to merge once the checks pass, read each check's latest completed run on the base (`gh run list --branch <base>`). When one is failing there, compare its error with this PR's: the same error in code the diff does not touch is the base's. When this PR's run has not finished, say the check is expected to fail the same way. Name that check in the question, say the PR did not cause it, and offer merging with it failing as one option beside fixing the base first. When the base's rules require the check, say that merging needs the owner to bypass them. A go to merge with a check failing covers that check with that error, nothing else. A check with no run on the base has an unknown state there: say so.
 
 Only after Readiness passes, with the go item 2 of Every run requires.
 

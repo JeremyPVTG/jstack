@@ -98,3 +98,15 @@ Measure by 2027-01-31, from that period's pull requests and transcripts:
 - **j-build proof:** reports without a working link to the proof, outside the rule's two exceptions (no artifact viewer, or an unattended session where publishing can wait on an approval). More than one in ten: move the rule to the every-run list.
 - **j-deliver:** fix rounds started before every reviewer bot had finished, merges onto a base that had moved unread, and tickets closed by a merge against the brief. Any merge or ticket case, or three early fix rounds: rewrite that rule.
 - **All 12 rules:** a new finding that repeats one of the 20 issues means the rule was not applied. Two on the same rule: rewrite it or move it. No sign that a rule was ever used: propose cutting it.
+
+## 2026-12-24 six review, merge and launch rules
+
+Six retro findings (#178 to #183) were triaged against the skills. Each described a gap the text did not cover, and all six were accepted. No eval ran and no behavioural improvement is claimed.
+
+Measure by 2027-01-31, from that period's pull requests and transcripts:
+
+- **Request count (#178):** pull requests that read an external API on a schedule or per visitor and were marked ready without an hourly request count and rate-limit handling. Two or more: move the rule to j-build's Publish stage.
+- **Same kind of bug (#179):** a later review round that reports the same kind of bug in the same module as an earlier fixed finding. Two or more: rewrite the rule.
+- **Shared machine (#180, #182):** two heavy runs of one build at the same time during review, or a reviewer transcript that contains `pkill` or `killall`. Any case: enforce the rule with a hook instead of text.
+- **Failing base (#181):** a second request for a merge go caused by a check that was already failing on the base. Any case: rewrite the rule.
+- **Merge slot (#183):** a merge refused for conflicts between children of one wave. Any case where the manager had not listed the shared file: check how it builds the list.
