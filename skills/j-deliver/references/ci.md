@@ -6,7 +6,7 @@ Run `git fetch origin` first. Read the failed job's log for the current head (`g
 |---|---|---|
 | **In the change** | The error points at lines or behaviour the diff touches. | Fix it with the smallest change, a test where it is behaviour, in the next push wave. |
 | **Base already fixes it** | The failure is in code the diff never touches, the base has moved (`git merge-base --is-ancestor origin/<base> HEAD` is false), and the base's latest run passes. | Bring the branch up to date the way the build file allows (merge the base), never by rebasing or force-pushing. Do not patch the base's code on the branch. |
-| **Base is red too** | The same failure shows on the base's latest run. | Not this PR's defect: report it and change nothing on the branch. |
+| **Base is red too** | The same failure shows on the base's latest run. | Not this PR's defect: report it, change nothing on the branch, and name it in any request for a merge go ([Merge](../SKILL.md#merge)). |
 | **Flake or infrastructure** | Timeouts, network errors, runner or service outages, a test known to be intermittent, or the same check passing on an earlier identical commit. | One fresh run of the whole workflow, never a job-level retry loop. An identical second failure means it is not a flake: classify it again. |
 | **Budget or policy** | A size budget, coverage floor, ratchet or policy check. | Fix the code to meet it. Changing the budget or baseline is the owner's decision; flag it. |
 | **Approval gate** | The check fails only because an approval it names is missing (a risk tier, a release manager's sign-off). | Not a defect: change nothing and report the exact approval needed and the head it must cover. |
