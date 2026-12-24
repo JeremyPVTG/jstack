@@ -110,3 +110,9 @@ Measure by 2027-01-31, from that period's pull requests and transcripts:
 - **Shared machine (#180, #182):** two heavy runs of one build at the same time during review, or a reviewer transcript that contains `pkill` or `killall`. Any case: enforce the rule with a hook instead of text.
 - **Failing base (#181):** a second request for a merge go caused by a check that was already failing on the base. Any case: rewrite the rule.
 - **Merge slot (#183):** a merge refused for conflicts between children of one wave. Any case where the manager had not listed the shared file: check how it builds the list.
+
+## 2026-12-24 j-reply, for replying to a teammate's Slack message
+
+A usage review of the owner's own requests since 2026-11-08 found 12 threads that started from a teammate's Slack message, 7 of them in December, and no installed skill that covered them. The transcripts showed the same detours: the session had no Slack tools and had to find an account that did, one request matched several unanswered messages, a message understated what its pull request changed, and the Slack tool added an AI credit line that the owner's rules forbid. j-reply carries those checks and leaves the work itself to j-build, j-review, j-deliver and j-launch. No eval ran and no behavioural improvement is claimed.
+
+- **j-reply**, measure by 2027-01-31: from that period's transcripts, count the requests that started from a teammate's message and how many loaded it. Keep it if at least three did and in each the owner approved the text before it was posted, was told about an added credit line beforehand, and did not have to paste a message an available account could read. A reply posted without approval, or posted twice: rewrite steps 4 and 5 before its next use. Fewer than three loads while such requests continued: rewrite the description. Fewer than three such requests: retire it.
