@@ -110,3 +110,7 @@ Measure by 2027-01-31, from that period's pull requests and transcripts:
 - **Shared machine (#180, #182):** two heavy runs of one build at the same time during review, or a reviewer transcript that contains `pkill` or `killall`. Any case: enforce the rule with a hook instead of text.
 - **Failing base (#181):** a second request for a merge go caused by a check that was already failing on the base. Any case: rewrite the rule.
 - **Merge slot (#183):** a merge refused for conflicts between children of one wave. Any case where the manager had not listed the shared file: check how it builds the list.
+
+## 2026-12-24 j-decide retired
+
+j-decide had no recorded load in local Claude sessions since it was added on 2026-12-04, and it was not installed for Codex. The owner's private decisions ledger skill was loaded in 8 sessions in the same period, so j-decide's steps for gathering, asking and relaying decisions now live there. The ledger is personal tooling and stays outside this package. The last public text is at commit ff78484. No behavioural improvement is claimed.
