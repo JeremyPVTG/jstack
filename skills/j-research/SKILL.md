@@ -15,7 +15,7 @@ Every run, in every mode:
 
 ## 0. Vault
 
-Use direct access through a vault checkout: pull it, read its `AGENTS.md`, search with `rg`, and run the vault steps by hand. Use the vault server only where no checkout is possible; else work without a vault ([vault access](references/vault.md)). The vault's own rules override this skill.
+Use direct access through a vault checkout: pull it, read its `AGENTS.md`, search with `scripts/vault_search.py`, which flags stale pages, and run the vault steps by hand. Use the vault server only where no checkout is possible; else work without a vault ([vault access](references/vault.md)). The vault's own rules override this skill.
 
 ## 1. Pick the mode
 
